@@ -2385,14 +2385,14 @@ def GainsTax(e00650, c01000, c23650, p23250, e01100, e58990,
 
 @iterate_jit(nopython=True)
 def AMT(e07300, dwks13, standard, f6251, c00100, c17000, c18300, taxbc,
-        c04470, c20800, c21040, e24515, MARS, dwks21,
+        c04470, c20800, c21040, c21060, e24515, MARS, dwks21,
         dwks14, c05700, e62900, e00700, dwks10, age_head, earned,
         cmbtp, qbided,
         tip_income_deduction, overtime_income_deduction,
         auto_loan_interest_deduction,
         AMT_child_em_c_age, AMT_brk1,
         AMT_em, AMT_prt, AMT_rt1, AMT_rt2_addon,
-        AMT_child_em, AMT_em_ps, AMT_Medical_frt,
+        AMT_child_em, AMT_em_ps, AMT_Medical_frt, ID_c,
         AMT_CG_brk1, AMT_CG_brk2, AMT_CG_brk3, AMT_CG_rt1, AMT_CG_rt2,
         AMT_CG_rt3, AMT_CG_rt4, AMT_CG_rt1250, c05800, c09600, c62100):
     """
@@ -2486,9 +2486,14 @@ def AMT(e07300, dwks13, standard, f6251, c00100, c17000, c18300, taxbc,
     c21040: float
         Itemized deductions that are phased out by Pease
         (subtracted to undo Pease for AMT)
+    c21060: float
+        Itemized deductions before the §68 limitations (used to undo
+        the OBBBA top-bracket reduction for AMT)
     c17000: float
         Schedule A medical expense deduction under the regular tax's
         floor (used in the pre-2017 AMT medical add-back)
+    ID_c: list
+        Ceiling on the amount of itemized deductions (dollars)
     AMT_Medical_frt: float
         Floor (as a decimal fraction of AGI) for the AMT medical
         deduction add-back; 0.025 before 2017, zero in 2017+ (TCJA/
@@ -2597,11 +2602,17 @@ def AMT(e07300, dwks13, standard, f6251, c00100, c17000, c18300, taxbc,
         + auto_loan_interest_deduction  # Sch 1-A Part IV
     )
     if standard == 0.0:
+        # IRC 56(b)(1)(E): section 68 does not apply for the AMT, so the
+        # OBBBA top-bracket reduction (ID_reduction_rate) is undone here
+        sec68_reduction = max(
+            0., min(c21060, ID_c[MARS - 1]) - c04470 - c21040
+        )
         c62100 = (
             c00100 - e00700 - qbided - sch1a_amount - c04470 +
             c18300 +    # SALT add-back (Form 6251 line 2a)
             c20800 -    # Sch A misc add-back (TCJA-suspended 2018-2025)
-            c21040 +    # Pease undone for AMT
+            c21040 -    # Pease undone for AMT
+            sec68_reduction +
             max(0., min(c17000, AMT_Medical_frt * c00100))  # medical add-back
         )
     if standard > 0.0:

@@ -1905,6 +1905,15 @@ AMT_CG_BRK3_REFORM = {
                   'dwks14': 230000., 'dwks21': 200000., 'e24515': 30000.,
                   'taxbc': 59063.},
                  (515750., 45897., 104960.), id='part III section 1250'),
+    # section 68 reduction undone (IRC 56(b)(1)(E)): 140000 of itemized
+    # deductions, of which 4000 is disallowed for the regular tax only;
+    # line 4 = 900000 - 140000 + 300000 = 1060000;
+    # line 6 = 1060000 - 137000 = 923000;
+    # line 7 = 0.26 * 923000 + 0.02 * (923000 - 239100) = 253658
+    pytest.param(None,
+                 {'MARS': 2, 'c00100': 900000., 'c04470': 136000.,
+                  'c21060': 140000., 'cmbtp': 300000., 'taxbc': 200000.},
+                 (1060000., 53658., 253658.), id='section 68 undone'),
 ])
 def test_AMT(call_calcfunc, reform, rvars, expected):
     """
