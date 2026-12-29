@@ -49,7 +49,7 @@ def hi_ee_rates(year):
     scenario = provenance.load_scenario([year], alternative=None,
                                         growth=growth)
     series = law_by_year.bind_annual_laws(
-        scenario.values, scenario.years, scenario.law_table, [year]
+        scenario.values, scenario.years, [year]
     )
     payroll = series.by_year[0].calculator.payroll
     rates = np.asarray(payroll.hi_ee_rates, dtype=np.float64)

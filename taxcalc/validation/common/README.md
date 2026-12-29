@@ -8,7 +8,7 @@ validation workflow.
   TAXSIM-35 input format.  Its required `--workflow` option names the
   validation workflow that uses the sample (`pe_taxsim` or `tbly_ts`), which sets the default output folder
   (`validation/WORKFLOW/samples`), the default year range (2021-2026
-  for `pe_taxsim` and 2023-2025 for `tbly_ts`), and the default maximum
+  for `pe_taxsim` and 2023-2026 for `tbly_ts`), and the default maximum
   number of dependents.  Its `--all` option, used in place of the
   `LETTER` and `YEAR` arguments, writes a sample for every
   assumption-set letter and every year in the workflow's default

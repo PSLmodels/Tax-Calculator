@@ -1,9 +1,9 @@
 {
     "_comment": "Pinned tax-simulator-gpu version used to generate ts_output/*.out-ts.csv.gz.  Re-pin only deliberately: doing so requires regenerating all TS outputs and re-triaging.",
     "tax_simulator_repo": "https://github.com/Budget-Lab-Yale/tax-simulator-gpu",
-    "tax_simulator_sha": "448ec372bca2c92520f2699833fb71140b9698e4",
-    "tax_simulator_sha_date": "2026-11-12",
+    "tax_simulator_sha": "57b9afff6f2944d677461a429126cb8183f8efa4",
+    "tax_simulator_sha_date": "2026-12-19",
     "tax_simulator_dir_default": "~/.cache/tbly_ts/tax-simulator-gpu-<sha>",
-    "pinned_on": "2026-11-13",
+    "pinned_on": "2026-12-29",
     "_comment_environment": "run_ts.py runs tax-simulator-gpu in the environment that uv sync --locked --no-dev makes from the uv.lock file of the pinned commit (Python 3.12 and the pinned jax version).  Only step 2 (run_ts.py) needs uv."
 }

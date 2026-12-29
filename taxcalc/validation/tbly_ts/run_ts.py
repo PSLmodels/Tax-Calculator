@@ -40,7 +40,7 @@ import pandas as pd
 
 VALID_LETTERS = ["a", "b", "c"]
 FIRST_YEAR = 2023
-LAST_YEAR = 2025
+LAST_YEAR = 2026
 DEFAULT_JOBS = 3
 HERE = Path(__file__).resolve().parent
 PIN_FILE = HERE / "ts_pin.json"
@@ -71,14 +71,15 @@ ZERO_COLUMNS = [
     "excess_ptc", "exempt_int", "farm", "farm1", "farm2",
     "first_mort_bal", "first_mort_int", "ftc", "gbc", "hsa_contr",
     "inv_int_exp", "ira_penalty", "job_exp", "keogh_contr", "kg_1250",
-    "kg_collect", "kg_lt_basis", "kg_lt_years_held", "llc_exp", "male1",
-    "med_exp", "net_ptc", "old_cred", "ot", "ot1", "ot2",
-    "other_above_ded", "other_gains", "other_inc", "other_misc_exp",
-    "other_nonref", "part_179", "part_active", "part_active_loss",
-    "part_passive", "part_passive_loss", "part_se1", "part_se2",
-    "prior_yr_cred", "q_death1", "q_death2", "recapture_tax",
-    "rent_loss", "res_energy_cred", "salt_inc_sales", "salt_pers",
-    "savers_cred", "scorp_179", "scorp_active_loss", "scorp_passive",
+    "kg_collect", "kg_lt_basis", "kg_lt_carryover", "kg_lt_years_held",
+    "kg_st_carryover", "llc_exp", "male1", "med_exp", "net_ptc",
+    "old_cred", "ot", "ot1", "ot2", "other_above_ded", "other_gains",
+    "other_inc", "other_misc_exp", "other_nonref", "part_179",
+    "part_active", "part_active_loss", "part_passive",
+    "part_passive_loss", "part_se1", "part_se2", "prior_yr_cred",
+    "q_death1", "q_death2", "recapture_tax", "rent_loss",
+    "res_energy_cred", "salt_inc_sales", "salt_pers", "savers_cred",
+    "scorp_179", "scorp_active_loss", "scorp_passive",
     "scorp_passive_loss", "se_health", "second_mort_bal",
     "second_mort_int", "sl_int_ded", "sstb_farm", "sstb_part",
     "sstb_scorp", "sstb_sole_prop", "state_ref", "tax_prep_exp", "tips",

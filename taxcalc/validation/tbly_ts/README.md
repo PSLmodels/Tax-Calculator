@@ -6,7 +6,7 @@ tax results with those of the Budget Lab at Yale's
 [tax-simulator-gpu](https://github.com/Budget-Lab-Yale/tax-simulator-gpu)
 (TS), a Python (JAX) microsimulation model that replaces the Budget
 Lab's R [Tax-Simulator](https://github.com/Budget-Lab-Yale/Tax-Simulator),
-for random samples of filing units in each year 2023 through 2025.
+for random samples of filing units in each year 2023 through 2026.
 Only income and payroll taxes and their components are compared:
 tax-simulator-gpu's estate and wealth taxes are ignored.  Each
 validation sample is identified by an assumption-set letter `L` (`a`,
@@ -20,7 +20,7 @@ steps:
    household (30%), single (15%), and married filing separately (15%)
    filing units.  With `--workflow tbly_ts`, the samples have at most
    three dependents, because tax-simulator-gpu records only three
-   dependent ages, and its `--all` option writes all nine samples.
+   dependent ages, and its `--all` option writes all twelve samples.
 2. `run_ts.py` runs the pinned tax-simulator-gpu income and payroll tax
    calculator on the sample (through `ts_batch.py`, which runs in the
    tax-simulator-gpu environment) and writes
@@ -72,8 +72,8 @@ environment, run:
 python taxcalc/validation/tbly_ts/validate.py
 ```
 
-This runs steps 3-5 for all nine samples (letters `a`, `b`, `c`
-times years 2023-2025) in about thirty seconds and prints a summary
+This runs steps 3-5 for all twelve samples (letters `a`, `b`, `c`
+times years 2023-2026) in about forty-five seconds and prints a summary
 of the differences for each sample.  The `test.sh` script (run by
 `make valtest` after the `pe_taxsim` test) runs `validate.py` and
 checks that its output is the same as the committed
@@ -110,10 +110,12 @@ parameter values and the IRS and SSA published values that
 Tax-Calculator uses shows up as a difference between the models.
 [`SUMMARY.md`](SUMMARY.md) explains every difference: the 0.7 factor
 tax-simulator-gpu applies to net investment income when computing the
-net investment income tax (a deliberate calibration), its 2024-2025
-OASDI maximum taxable earnings, its married filing separately 20%
-capital gains bracket, and its smoothed child tax credit and child
-care credit phase-outs.
+net investment income tax (a deliberate calibration), its 2024-2026
+OASDI maximum taxable earnings, its 2023-2025 married filing separately
+20% capital gains bracket, its smoothed child tax credit and child
+care credit phase-outs, its 2026 section 68 reduction of itemized
+deductions and minimum QBI deduction, and two Tax-Calculator errors in
+the 2026 section 68 reduction.
 
 Validation of a new tax year
 ----------------------------
@@ -165,14 +167,14 @@ checks that the output has the expected columns and the same
 `taxsimid` and `year` values as the input sample, and that the batch
 command used the default law of the sample year, all-zero random draws,
 and every tax unit column supplied to it.  A 10,000-unit run takes
-about five seconds.  `python run_ts.py --all` runs all nine samples,
+about five seconds.  `python run_ts.py --all` runs all twelve samples,
 using three concurrent processes unless `--jobs N` specifies a
 different number.  The TS outputs are byte-reproducible.
 
 Tax law
 -------
 
-tax-simulator-gpu builds its 2023-2025 baseline tax law from the YAML
+tax-simulator-gpu builds its 2023-2026 baseline tax law from the YAML
 files in its `config/scenarios/tax_law/default/` folder, indexing some
 parameters with price and wage indexes.  `ts_batch.py` runs the batch
 command with the `--bundled-macro` option, which makes it read those
@@ -191,33 +193,34 @@ Updating the TS pin
 `tax-simulator-gpu` is under active development, so change the pin only
 deliberately.  `python update_ts_pin.py` finds the newest commit on
 tax-simulator-gpu's default branch using the GitHub API, checks that it
-contains the tax-simulator-gpu files `run_ts.py` and `ts_batch.py`
-use, and reports each `ts_pin.json` entry that would change, the
-number of commits between the pinned and the new commit, and which of
-the files that can affect the TS outputs (`pyproject.toml`, `uv.lock`,
+contains the tax-simulator-gpu files `run_ts.py` and `ts_batch.py` use,
+and reports each `ts_pin.json` entry that would change, the number of
+commits between the pinned and the new commit, and which of the files
+that can affect the TS outputs (`pyproject.toml`, `uv.lock`,
 `src/taxmodel/` except its calibration and reporting code, the default
-tax law and economy configurations, and
-`resources/macro_projections/`) those commits changed.  GitHub lists at
-most 300 changed files, so when there are more the script says so, and
-the changed files must be listed with `git diff --stat OLD NEW` in a
-tax-simulator-gpu clone that has both commits.  It is a dry run unless
-`--write` is given, which updates `tax_simulator_sha`,
-`tax_simulator_sha_date`, and `pinned_on`.  Use `--sha SHA` to pin a
-specific tax-simulator-gpu commit instead of the newest one.  The
-Python package versions are pinned by the `uv.lock` file of the pinned
-commit, so they need no separate pin.  After writing a new pin,
-regenerate all nine TS outputs with `python run_ts.py --all --force`,
-recheck the statements about tax-simulator-gpu in
+tax law and economy configurations, and `resources/macro_projections/`)
+those commits changed.  GitHub lists at most 300 changed files, so when
+there are more the script says so, and the changed files must be listed
+with `git diff --stat OLD NEW` in a tax-simulator-gpu clone that has
+both commits.  It is a dry run unless `--write` is given, which updates
+`tax_simulator_sha`, `tax_simulator_sha_date`, and `pinned_on`.  Use
+`--sha SHA` to pin a specific tax-simulator-gpu commit instead of the
+newest one.  The Python package versions are pinned by the `uv.lock`
+file of the pinned commit, so they need no separate pin.  After writing
+a new pin, regenerate all twelve TS outputs with `python run_ts.py
+--all --force`, recheck the statements about tax-simulator-gpu in
 [`VARIABLES.md`](VARIABLES.md) (in particular, `ts_batch.py` fails if
 the batch command reads a tax unit column that `run_ts.py` does not
-supply, and `run_ts.py` fails if it supplies a column that the batch
-command does not read), re-examine every difference, update
-[`SUMMARY.md`](SUMMARY.md), and regenerate `test_results.expect`.
+supply, except for the capital loss carryover columns, which the batch
+command sets to zero if they are absent, and `run_ts.py` fails if it
+supplies a column that the batch command does not read), re-examine
+every difference, update [`SUMMARY.md`](SUMMARY.md), and regenerate
+`test_results.expect`.
 
 Regenerating everything
 -----------------------
 
-This command sequence regenerates all nine samples and TS outputs,
+This command sequence regenerates all twelve samples and TS outputs,
 regenerates all the Tax-Calculator outputs, and compares the results
 with the committed `test_results.expect`.  Run these from
 `taxcalc/validation/tbly_ts`, in the `taxcalc-dev` conda environment,
@@ -226,10 +229,10 @@ with `uv` installed:
 ```
 cd taxcalc/validation/tbly_ts
 
-# 1. regenerate all 9 samples into samples/
+# 1. regenerate all 12 samples into samples/
 python ../common/generate_sample.py --all --workflow tbly_ts
 
-# 2. regenerate all 9 TS outputs into ts_output/ (--force allows overwriting)
+# 2. regenerate all 12 TS outputs into ts_output/ (--force allows overwriting)
 python run_ts.py --all --force
 
 # 3+4+5. regenerate the TC outputs in work/ and run the comparisons

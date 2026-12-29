@@ -81,7 +81,7 @@ WORKFLOWS = {
         ),
         # tax-simulator-gpu records only three dependent ages
         Workflow(
-            name="tbly_ts", model="ts", first_year=2023, last_year=2025,
+            name="tbly_ts", model="ts", first_year=2023, last_year=2026,
             max_depx=3, pin_file="ts_pin.json",
         ),
     ]

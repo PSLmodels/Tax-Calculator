@@ -22,7 +22,7 @@ currently compared with those of two other models:
   2026, in the [`pe_taxsim`](pe_taxsim/README.md) folder; and
 - the Budget Lab at Yale's Python-based
   [tax-simulator-gpu](https://github.com/Budget-Lab-Yale/tax-simulator-gpu)
-  for 2023 through 2025, in the [`tbly_ts`](tbly_ts/README.md) folder.
+  for 2023 through 2026, in the [`tbly_ts`](tbly_ts/README.md) folder.
 
 Each folder contains the tools, inputs, expected differences, and
 instructions for rerunning its comparison; `make valtest` reruns both

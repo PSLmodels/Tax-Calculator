@@ -1,9 +1,9 @@
 ===== TS_PIN =====
 tax_simulator_repo: https://github.com/Budget-Lab-Yale/tax-simulator-gpu
-tax_simulator_sha: 448ec372bca2c92520f2699833fb71140b9698e4
-tax_simulator_sha_date: 2026-11-12
+tax_simulator_sha: 57b9afff6f2944d677461a429126cb8183f8efa4
+tax_simulator_sha_date: 2026-12-19
 tax_simulator_dir_default: ~/.cache/tbly_ts/tax-simulator-gpu-<sha>
-pinned_on: 2026-11-13
+pinned_on: 2026-12-29
 ===== a23 =====
 a23: 0 differences (|tc - ts| > 1) in 0 variables
 ===== a24 =====
@@ -16,6 +16,11 @@ a25: 11848 differences (|tc - ts| > 1) in 2 variables
 variable  compared  count  max_abs  mean_abs
     fica     10000   5924    148.8     89.66
    tfica     10000   5924     74.4     44.83
+===== a26 =====
+a26: 11628 differences (|tc - ts| > 1) in 2 variables
+variable  compared  count  max_abs  mean_abs
+    fica     10000   5814    520.8    313.17
+   tfica     10000   5814    260.4    156.58
 ===== b23 =====
 b23: 17322 differences (|tc - ts| > 1) in 4 variables
 variable  compared  count  max_abs  mean_abs
@@ -51,6 +56,20 @@ variable  compared  count  max_abs  mean_abs
      v26     10000   1950   132.36     39.42
     niit     10000   8385   923.40    420.14
      v22     10000    422    48.74     24.45
+===== b26 =====
+b26: 40014 differences (|tc - ts| > 1) in 11 variables
+variable  compared  count  max_abs  mean_abs
+  fiitax     10000   8525   946.20    410.78
+    fica     10000   7262   520.81    325.71
+   tfica     10000   7262   520.80    198.64
+     v10     10000   1918   260.40    135.49
+    qbid     10000    383   400.00     37.71
+     v18     10000   1921   401.42    138.98
+     v19       285     41    96.35     46.85
+     v28     10000   1921   140.50     47.61
+     v26     10000   1921   401.42    139.28
+    niit     10000   8432   946.20    424.91
+     v22     10000    428    49.80     23.91
 ===== c23 =====
 c23: 17192 differences (|tc - ts| > 1) in 4 variables
 variable  compared  count  max_abs  mean_abs
@@ -90,3 +109,21 @@ variable  compared  count  max_abs  mean_abs
      v26     10000   1934 39000.00     59.63
     niit     10000   8386   980.40    419.68
      v22     10000    442    49.86     25.52
+===== c26 =====
+c26: 48146 differences (|tc - ts| > 1) in 15 variables
+variable  compared  count  max_abs  mean_abs
+  fiitax     10000   8536  1069.20    438.46
+    fica     10000   7205   520.81    325.89
+   tfica     10000   7205   520.80    201.10
+     v10     10000   2036   260.40    135.04
+     v13      2783     73 35500.00  24245.89
+     v17      7217   2220  2702.70    448.65
+    qbid     10000    489   400.00     41.94
+     v18     10000   3794  5500.00    315.92
+     v19       303    117   717.03    118.59
+     v28     10000   3792   991.52    112.86
+     v26     10000   3759 33000.00   1539.92
+    niit     10000   8359   957.60    424.90
+     v22     10000    449    49.97     24.37
+    actc     10000      6    39.00     15.17
+     v24     10000    106    59.25     17.24
