@@ -133,7 +133,8 @@ All other TS tax unit inputs are zero, including the balance-sheet
 that only the estate and wealth taxes and the net worth frame step
 use, and `divorce_year`, `male1`, `kg_lt_basis`, and
 `kg_lt_years_held`, which do not affect income or payroll taxes under
-the default law.
+the default law.  The capital loss carryovers (`kg_st_carryover` and
+`kg_lt_carryover`) are also zero, because TAXSIM has no such inputs.
 
 
 Output variables
@@ -158,8 +159,8 @@ them have a TS equivalent.  "Compare" restrictions are those of
 | `v11` | `ui` | input |
 | `v12` | `txbl_ss` | |
 | `v13` | `std_ded` | |
-| `v14` | `pe_ded` | zero in 2023-2025 |
-| `v17` | `item_ded` | |
+| `v14` | `pe_ded` | zero in 2023-2026 |
+| `v17` | `item_ded` | after the 2026 section 68 reduction |
 | `qbid` | `qbi_ded` | |
 | `v18` | `txbl_inc` | |
 | `v19` | `liab_ord` | tax at ordinary rates on taxable income less preferential income |
@@ -171,4 +172,4 @@ them have a TS equivalent.  "Compare" restrictions are those of
 | `actc` | `ctc_ref` | |
 | `v24` | `cdctc_nonref + cdctc_ref` | |
 | `v25` | `eitc` | |
-| `cares` | `rebate` | zero in 2023-2025 |
+| `cares` | `rebate` | zero in 2023-2026 |

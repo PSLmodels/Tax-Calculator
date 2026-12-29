@@ -18,7 +18,8 @@ run_tc.py), and writes these files to work/differences/:
 and prints a summary of the differences.  The exit code is 0 on success
 and 2 on error.
 The compared variables follow the output table in
-../pe_taxsim/VARIABLES.md.
+../pe_taxsim/VARIABLES.md, except for any that the workflow's settings
+in workflows.py list as not reported by the other model.
 """
 
 import argparse
@@ -60,19 +61,19 @@ def compared_units(var, tco):
     return np.ones(len(tco), dtype=bool)
 
 
-def check_inputs(mdo, tco, year, model):
+def check_inputs(mdo, tco, year, model, variables):
     """
     Raise ValueError if output MDO of the other MODEL and Tax-Calculator
-    output TCO cannot be compared for YEAR.
+    output TCO cannot be compared for YEAR using VARIABLES.
     """
     errors = []
     mname = model.upper()
     for name, odf in ((mname, mdo), ("TC", tco)):
-        missing = [v for v in ["taxsimid", "year"] + COMPARED_VARIABLES
+        missing = [v for v in ["taxsimid", "year"] + variables
                    if v not in odf.columns]
         if missing:
             errors.append(f"{name} output lacks {missing}")
-        elif odf[COMPARED_VARIABLES].isna().any().any():
+        elif odf[variables].isna().any().any():
             errors.append(f"{name} output has missing values")
         elif not (odf.year == year).all():
             errors.append(f"{name} output year is not always {year}")
@@ -89,15 +90,16 @@ def check_inputs(mdo, tco, year, model):
         raise ValueError("; ".join(errors))
 
 
-def differences(mdo, tco, tolerance, model):
+def differences(mdo, tco, tolerance, model, variables):
     """
-    Return (diffs, summary) DataFrames comparing output MDO of the
-    other MODEL with Tax-Calculator output TCO, where diffs contains the
-    compared values whose absolute difference exceeds TOLERANCE.
+    Return (diffs, summary) DataFrames comparing the VARIABLES in output
+    MDO of the other MODEL with those in Tax-Calculator output TCO, where
+    diffs contains the compared values whose absolute difference exceeds
+    TOLERANCE.
     """
     diff_parts = []
     summary_rows = []
-    for var in COMPARED_VARIABLES:
+    for var in variables:
         compared = compared_units(var, tco)
         mdv = mdo[var].to_numpy().round(2)
         tcv = tco[var].to_numpy().round(2)
@@ -121,8 +123,7 @@ def differences(mdo, tco, tolerance, model):
     diffs = pd.concat(diff_parts, ignore_index=True)[
         ["taxsimid", "variable", model, "tc", "diff"]
     ]
-    summary = pd.DataFrame(summary_rows, columns=SUMMARY_COLUMNS)
-    return diffs, summary
+    return diffs, pd.DataFrame(summary_rows, columns=SUMMARY_COLUMNS)
 
 
 def report(lyy, summary, tolerance, model):
@@ -149,8 +150,9 @@ def compare(lyy, year, tolerance, wfl, dirs):
     model = wfl.model
     mdo = pd.read_csv(dirs["model"] / wfl.output_file(lyy))
     tco = pd.read_csv(workdir / f"{lyy}.out-tc.csv")
-    check_inputs(mdo, tco, year, model)
-    diffs, summary = differences(mdo, tco, tolerance, model)
+    variables = [v for v in COMPARED_VARIABLES if v not in wfl.unreported]
+    check_inputs(mdo, tco, year, model, variables)
+    diffs, summary = differences(mdo, tco, tolerance, model, variables)
     diffdir = workdir / "differences"
     diffdir.mkdir(exist_ok=True)
     diffs.to_csv(diffdir / f"{lyy}-taxdiffs.csv",

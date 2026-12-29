@@ -15,9 +15,10 @@ The samples contain single, joint, head-of-household, and married
 filing separately (MFS, `mstat=6`) units; MFS units never have
 dependents.
 
-There are no payroll tax or federal income tax (`fiitax`)
-differences in any sample.  The differences that remain do not affect
-income or payroll tax liability in these samples.
+There are no payroll tax differences in any sample, and there are no
+differences of any kind in 2022 and 2023.  Federal income tax
+(`fiitax`) differs in only two samples: by $1.53 in 28 units in a21
+(cause 2) and by at most $7.60 in 233 units in c26 (cause 4).
 
 
 Emulation conventions
@@ -49,14 +50,16 @@ MFS standard deduction, so the unit owes no tax for the credit to
 offset.
 
 
-Letter a (2021-2025)
+Letter a (2021-2026)
 --------------------
 
 ```
 ===== a21 =====
-a21: 1111 differences (|tc - pe| > 1) in 1 variables
+a21: 61 differences (|tc - pe| > 1) in 3 variables
 variable  compared  count  max_abs  mean_abs
-    actc     10000   1111   1600.0    650.81
+  fiitax     10000     28     1.53      1.53
+    actc     10000      5   225.00    135.00
+     v25     10000     28     1.53      1.53
 ===== a22 =====
 a22: 0 differences (|tc - pe| > 1) in 0 variables
 ===== a23 =====
@@ -65,70 +68,67 @@ a23: 0 differences (|tc - pe| > 1) in 0 variables
 a24: 0 differences (|tc - pe| > 1) in 0 variables
 ===== a25 =====
 a25: 0 differences (|tc - pe| > 1) in 0 variables
+===== a26 =====
+a26: 0 differences (|tc - pe| > 1) in 0 variables
 ```
 
-There are no payroll tax or `fiitax` differences, and there are no
-differences at all in 2022-2025.  Every 2021 difference is explained
-by one cause:
+There are no differences in 2022-2026.  Every 2021 difference is
+explained by one of two causes:
 
 | # | Years | Variable(s) | Units (a21) | Cause | Wrong model |
 |---|---|---|---|---|---|
-| 1 | 2021 | `actc` | 1111 | Part of the credit for other dependents (ODC) counted as refundable CTC | PE |
+| 1 | 2021 | `actc` | 5 | Regular CTC phase-out reduces the ODC before the refundable CTC | TC |
+| 2 | 2021 | `v25`, `fiitax` | 28 | EITC phase-out start for childless joint filers is $10 too low | TC |
 
-Cause 1 does not change tax liability in these samples.
+### 1. 2021 refundable CTC and the ODC (TC error)
 
-### 1. 2021 refundable CTC and the ODC (PE error)
+**Nature.**  Each `diff` is positive (TC's refundable CTC is larger)
+and is at most $500, the credit for one other dependent (ODC).  Every
+unit is a head of household with four or five dependents, at least one
+of them 18 or older, and AGI well above $200,000.  The total credit
+(`v22`) and `fiitax` agree in every one of these units, so the two
+models differ only in how they split the same credit between its
+refundable CTC and nonrefundable ODC parts.
 
-**Nature.**  These are all the a21 differences.  Every
-`diff` is negative (PE's refundable CTC is larger).  Most are
-multiples of the $500 ODC: in a21, 684 are -$500, 273 are -$1,000, and
-42 are -$1,500; the rest are smaller amounts.  Every unit with a
-difference is a joint or head-of-household unit with at least one
-qualifying child (under 18) and at least one other dependent (18 or
-older), and has AGI above the ARPA phase-out threshold ($112,500 head
-of household, $150,000 joint).  The total credit (`v22`) agrees in
-every one of these units, so the two models differ only in how they
-split the same credit between its refundable CTC and nonrefundable
-ODC parts.
+**Cause.**  The 2021 Schedule 8812 gives the ODC first claim on the
+whole credit left after both phase-outs: line 14a is the smaller of
+line 7 (the ODC) and line 12 (the remaining credit), and only the
+rest, line 14b, is refundable.  PE's `actc` equals line 14b in every
+unit of the a21, b21, and c21 samples.
 
-**Cause.**  In a fully refundable year (2021 only), PE's
-`refundable_ctc` is
+TC computes the credit in two pieces: `ChildDepTaxCredit` handles the
+pre-ARPA CTC and the ODC, and `CTC_new` handles the ARPA increase
+(`ctc_new`), all of which is refundable.  The regular phase-out above
+$200,000/$400,000 is charged to the first piece before the second.
+When that leaves less than the full ODC in the first piece while some
+`ctc_new` remains, `odc = min(line7, line12)` uses a `line12` that
+omits `ctc_new`, so TC's ODC is too small and its refundable CTC is
+too large by the same amount.  Tax is unchanged in these samples only
+because each unit's tax liability is large enough to absorb the ODC.
+Joint units are unaffected in these samples because at the incomes
+where this can happen the ARPA phase-out has already eliminated the
+whole increase.
 
-```
-min(ctc_refundable_maximum - ctc_phase_out, ctc)
-```
+Before policyengine-taxsim was re-pinned on 2026-12-29, PE had a
+larger error in the opposite direction (it counted part of the ODC as
+refundable), which hid this TC error.  PE has since corrected its
+error.
 
-where `ctc_refundable_maximum` is the sum of the ARPA per-child
-maximums (children only), `ctc_phase_out` is only the regular
-$50-per-$1,000 phase-out above $200,000/$400,000, and `ctc` is the
-whole credit, including the ODC, after both the ARPA and regular
-phase-outs.  Because the ARPA phase-out reduces `ctc` but not the
-first argument of the `min`, the ODC offsets the ARPA phase-out and
-up to the full ODC ends up in the refundable amount.  The `diff` is
+### 2. 2021 EITC phase-out start for childless joint filers (TC error)
 
-```
--min(ODC maximum, ARPA phase-out amount, credit left after both phase-outs)
-```
+**Nature.**  Every unit is a joint filer with no EITC qualifying child
+and income in the EITC phase-out range.  Every `v25` diff is -$1.53,
+which is 15.3% of $10, and `fiitax` is higher by the same amount.
 
-which explains the non-$500 amounts (units just above the ARPA
-threshold, or units whose remaining credit is small).
-
-Tax-Calculator follows the 2021 Schedule 8812: line 14a gives the ODC
-first claim on the credit left after the phase-outs (the smaller of
-lines 7 and 12), and only the remainder, line 14b, is refundable.
-`ChildDepTaxCredit` in `calcfunctions.py` does exactly this
-(`odc = min(line7, line12)`, `c07220 = line12 - odc`).  ARPA's IRC
-24(i) refundability does not extend to the 24(h)(4) credit for other
-dependents, so PE overstates the 2021 refundable CTC and understates
-the nonrefundable ODC by the same amount.  It leaves tax unchanged in
-these samples only because each unit's tax liability is large enough
-to absorb the nonrefundable ODC; a unit with less tax liability would
-get too large a refund from PE.  The error is limited to 2021 because
-PE's 2022-2025 branch caps the refundable amount per child and phases
-it in with earnings, which keeps the ODC out.
+**Cause.**  Rev. Proc. 2021-23 (section 4.01) gives 2021 threshold
+phase-out amounts for a taxpayer with no qualifying children of
+$11,610 and, for joint filers, $17,560, a difference of $5,950.  TC's
+`EITC_ps_addon_MarriedJ` is $5,940 for `0kids` in 2021 (it is $5,950
+for filers with children), so TC starts the phase-out at $17,550.
+PE uses $17,560.
 
 
-Letter b (2021-2025)
+Letter b (2021-2026)
 --------------------
 
 Set `b` adds self-employment, business, S-corporation, investment,
@@ -137,9 +137,9 @@ set-`a` units.
 
 ```
 ===== b21 =====
-b21: 802 differences (|tc - pe| > 1) in 1 variables
+b21: 8 differences (|tc - pe| > 1) in 1 variables
 variable  compared  count  max_abs  mean_abs
-    actc     10000    802   1600.0     616.9
+    actc     10000      8    500.0    240.62
 ===== b22 =====
 b22: 0 differences (|tc - pe| > 1) in 0 variables
 ===== b23 =====
@@ -148,18 +148,20 @@ b23: 0 differences (|tc - pe| > 1) in 0 variables
 b24: 0 differences (|tc - pe| > 1) in 0 variables
 ===== b25 =====
 b25: 0 differences (|tc - pe| > 1) in 0 variables
+===== b26 =====
+b26: 0 differences (|tc - pe| > 1) in 0 variables
 ```
 
-There are no payroll tax or `fiitax` differences, and there are no
-differences at all in 2022-2025.  Every b21 difference is explained by
-set-`a` cause 1; there are no new causes.
+There are no `fiitax` differences, and there are no differences at all
+in 2022-2026.  Every b21 difference is explained by set-`a` cause 1;
+there are no new causes.
 
 | # | Years | Variable(s) | Units (b21) | Cause | Wrong model |
 |---|---|---|---|---|---|
-| 1 | 2021 | `actc` | 802 | Part of the ODC counted as refundable CTC | PE |
+| 1 | 2021 | `actc` | 8 | Regular CTC phase-out reduces the ODC before the refundable CTC | TC |
 
 
-Letter c (2021-2025)
+Letter c (2021-2026)
 --------------------
 
 Set `c` adds child-care expenses, property taxes, other itemized
@@ -167,9 +169,9 @@ deductions, and mortgage interest to the set-`b` units.
 
 ```
 ===== c21 =====
-c21: 873 differences (|tc - pe| > 1) in 1 variables
+c21: 6 differences (|tc - pe| > 1) in 1 variables
 variable  compared  count  max_abs  mean_abs
-    actc     10000    873   1600.0     639.0
+    actc     10000      6    500.0    395.83
 ===== c22 =====
 c22: 0 differences (|tc - pe| > 1) in 0 variables
 ===== c23 =====
@@ -184,17 +186,28 @@ c25: 2 differences (|tc - pe| > 1) in 2 variables
 variable  compared  count  max_abs  mean_abs
      v18     10000      1   1875.0    1875.0
      v26     10000      1  39000.0   39000.0
+===== c26 =====
+c26: 3036 differences (|tc - pe| > 1) in 6 variables
+variable  compared  count  max_abs  mean_abs
+  fiitax     10000    233     7.60      7.53
+     v17      7218    233    21.63     21.51
+     v18     10000    234  1500.00     27.83
+     v19       303      6     7.57      7.56
+     v28     10000    233     7.60      7.53
+     v26     10000   2097 17000.00   2043.65
 ```
 
-There are no payroll tax or `fiitax` differences.  Every difference is
-explained by one earlier cause and one new one (2):
+Every difference is explained by one earlier cause and three new ones
+(3-5).  All the `fiitax` differences are in c26 and come from cause 4:
 
-| # | Years | Variable(s) | Units (c21/c22/c23/c24/c25) | Cause | Wrong model |
+| # | Years | Variable(s) | Units (c21/c22/c23/c24/c25/c26) | Cause | Wrong model |
 |---|---|---|---|---|---|
-| 1 | 2021 | `actc` | 873 / - / - / - / - | Part of the ODC counted as refundable CTC | PE |
-| 2 | all | `v18`, `v26` | 0 / 0 / 0 / 1 / 1 | Itemize-or-not tie broken differently when no tax is owed | neither |
+| 1 | 2021 | `actc` | 6 / - / - / - / - / - | Regular CTC phase-out reduces the ODC before the refundable CTC | TC |
+| 3 | all | `v18`, `v26` | 0 / 0 / 0 / 1 / 1 / 2 | Itemize-or-not tie broken differently when no tax is owed | neither |
+| 4 | 2026 | `v17`, `v18`, `v19`, `v28`, `fiitax` | - / - / - / - / - / 233 | Section 68 reduction ignores the QBI deduction | TC |
+| 5 | 2026 | `v26` | - / - / - / - / - / 2095 | Section 68 reduction not undone for the AMT | TC |
 
-### 2. Itemizing when it does not change tax (convention)
+### 3. Itemizing when it does not change tax (convention)
 
 **Nature.**
 
@@ -202,15 +215,16 @@ explained by one earlier cause and one new one (2):
 |---|---|---|---|---|---|
 | c24-6333 | 0 | 1,375 | -6,075 | 17,925 | 24,000 |
 | c25-5391 | 0 | 1,875 | -5,500 | 33,500 | 39,000 |
+| c26-1966 | 700 | 2,200 | 35,700 | 49,700 | 14,000 |
+| c26-8631 | 0 | 0 | -250 | 16,750 | 17,000 |
 
-Both units are single or head-of-household filers with modest AGI
-($17,925 and $33,500), itemized deductions (mostly mortgage interest
-and property tax) larger than the standard deduction, and zero income
-tax before credits under either deduction: their taxable income under
-the standard deduction is preferential income (qualified dividends,
-`dwks10` > 0) taxed at 0%, so TC `taxbc` and PE `v28` are zero.
-`fiitax` agrees in both (in c25-5391 it consists entirely of
-refundable credits).
+These units have modest AGI, itemized deductions (mostly mortgage
+interest and property tax) larger than the standard deduction, and
+zero income tax before credits under either deduction: any taxable
+income under the standard deduction is preferential income (qualified
+dividends, `dwks10` > 0) taxed at 0%, so TC `taxbc` and PE `v28` are
+zero.  `fiitax` agrees in all of them (where it is nonzero, it
+consists entirely of refundable credits).
 
 **Cause.**  PE itemizes and TC takes the standard deduction, because
 the two models break a tie in tax liability differently:
@@ -227,10 +241,10 @@ The reported differences follow from that choice:
 
 - `v26`: PE's AMT income is AGI minus the non-SALT itemized
   deductions (SALT is added back); TC's `c62100` for a
-  standard-deduction filer is AGI.  In both units the `v26` diff
+  standard-deduction filer is AGI.  In these units the `v26` diff
   equals PE's `v17` minus property tax.
 - `v18`: PE subtracts the larger itemized total, so its taxable income
-  is zero.
+  is lower (or both are zero).
 - `v13` and `v17` show no differences here because `compare.py`
   compares `v13` only for TC non-itemizers (and PE reports the same
   standard deduction) and `v17` only for TC itemizers.
@@ -238,14 +252,60 @@ The reported differences follow from that choice:
 The choice has no effect on any tax amount, so neither is an error
 and these are reporting differences only.
 
+### 4. Section 68 reduction and the QBI deduction (TC error)
+
+**Nature.**  Every unit itemizes, has income above the start of the
+37% bracket, and has a QBID of $400 (the new 2026 minimum deduction).
+TC's itemized deductions (`v17`) are lower than PE's by $21.62, which
+is 2/37 of $400, or by less when the income above the bracket start
+is close to total itemized deductions.  Taxable income (`v18`) is
+higher by the same amount, which raises `v28`, `fiitax`, and, where
+it is compared, `v19` by at most $7.60.
+
+**Cause.**  Beginning in 2026, IRC 68(a) (as amended by section 70111
+of P.L. 119-21) reduces itemized deductions by 2/37 of the lesser of
+(1) those deductions or (2) taxable income, determined without regard
+to section 68 and increased by the itemized deductions, in excess of
+the start of the 37% bracket.  That income measure is net of every
+other deduction, including the QBID.  PE uses such a measure
+(`taxable_income_before_itemized_deductions`).  TC's `ItemDed`, which
+runs before the QBID is computed, uses AGI less personal exemptions,
+and so overstates the reduction by 2/37 of the QBID whenever (2) is
+the smaller amount.  The error is small in these samples because
+their units with this much income get only the $400 minimum QBID (they
+have no W-2 wages or property); it would be larger for units with a
+larger QBID.
+
+### 5. Section 68 reduction and the AMT (TC error)
+
+**Nature.**  Every unit itemizes and has a section 68 reduction.  TC's
+AMT income (`v26`) is higher than PE's by exactly the amount of TC's
+reduction (at most $3,243) or, for MFS units subject to the
+IRC 55(d)(2) addition to AMT income, by up to 1.5 times that amount
+(at most $4,460).
+
+**Cause.**  IRC 56(b)(1)(E) says that section 68 does not apply in
+computing AMT income, so the reduction must be undone.  PE does that.
+TC's `AMT` undoes the pre-2018 section 68 (Pease) limitation by
+subtracting `c21040`, but the 2026 reduction is not included in
+`c21040`, so it is never undone.  This changes no tax in these
+samples because no c26 unit owes AMT in either model, but it would
+overstate the tax of a unit that does owe AMT.
+
 
 Errors found
 ------------
 
-The comparison found no TC errors and one PE error:
+The comparison found four TC errors and no PE errors:
 
-- **PE**: cause 1 (2021 refundable CTC includes part of the ODC,
-  contrary to the 2021 Schedule 8812 lines 14a-14b and IRC 24(i)),
-  which leaves tax unchanged in these samples but would overstate the
-  refund of a unit with less tax liability.
-- **Neither**: cause 2 (itemization tie-break when no tax is owed).
+- **TC**: cause 1 (the 2021 split between the refundable CTC and the
+  ODC departs from Schedule 8812 lines 14a-14b when the regular
+  phase-out exceeds the pre-ARPA CTC), which leaves tax unchanged in
+  these samples but would overstate the refund of a unit with less tax
+  liability.
+- **TC**: cause 2 (the 2021 `EITC_ps_addon_MarriedJ` value for filers
+  with no children is $5,940 rather than $5,950).
+- **TC**: cause 4 (the 2026 section 68 reduction ignores the QBID).
+- **TC**: cause 5 (the 2026 section 68 reduction is not undone for the
+  AMT).
+- **Neither**: cause 3 (itemization tie-break when no tax is owed).

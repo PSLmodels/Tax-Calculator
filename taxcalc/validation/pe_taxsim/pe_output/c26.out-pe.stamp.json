@@ -1,0 +1,18 @@
+{
+    "input_file": "c26.in.csv.gz",
+    "input_sha256": "daf823898cc38d612d9734819e91903b7f6ea45d46b2200345fdf526c25fcb05",
+    "output_file": "c26.out-pe.csv.gz",
+    "output_sha256": "5d80e99178e792a1d9534edf69fec86976d19af1872a3a0742c7f17bfe35d8e8",
+    "rows": 10000,
+    "policyengine_taxsim_sha": "1916901a2b9c866e3d3ad64a5459932005645904",
+    "pe_cli_options": [
+        "--scorp-treatment",
+        "active"
+    ],
+    "policyengine_taxsim_version": "3.8.5",
+    "policyengine_us_version": "2.276.19",
+    "policyengine_core_version": "3.63.0",
+    "python_version_resolved": "3.13.16",
+    "run_date": "2026-12-29",
+    "run_seconds": 23.0
+}

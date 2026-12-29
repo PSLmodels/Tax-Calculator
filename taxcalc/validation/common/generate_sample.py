@@ -24,7 +24,7 @@ from workflows import WORKFLOWS  # pylint: disable=import-error
 
 VALID_LETTERS = ["a", "b", "c"]
 FIRST_YEAR = 2021
-LAST_YEAR = 2025
+LAST_YEAR = 2026
 DEFAULT_SIZE = 10_000
 MAX_DEPX = 5
 MIN_MAX_DEPX = 3

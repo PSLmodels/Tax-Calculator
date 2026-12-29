@@ -4,9 +4,9 @@
     "output_file": "b25.out-ts.csv.gz",
     "output_sha256": "1ed923fef50f4713e195ec0607a2e24f9d190ca6163250376afcf178da185cfd",
     "rows": 10000,
-    "tax_simulator_sha": "448ec372bca2c92520f2699833fb71140b9698e4",
-    "run_ts_py_sha256": "b09ef076674c3bc1a0c86b81632c22c9e349372f994b2fc02f0af1dd8789bd01",
-    "ts_batch_py_sha256": "d5319687171945bfc2d7baaa46bec4398379c4406e71c8596933de8de171ace6",
+    "tax_simulator_sha": "57b9afff6f2944d677461a429126cb8183f8efa4",
+    "run_ts_py_sha256": "f297f3e97bf3a246beb219114688b362d33096c7d1362fc09ec45ce2db080bfd",
+    "ts_batch_py_sha256": "f9f5b06d73ebf292bd4219f660e10677562305b9375cb5bac1acfb27d3c9fedc",
     "uv": "uv 0.12.23 (46b84fd0b 2026-10-03 aarch64-apple-darwin)",
     "jax": "0.7.0",
     "devices": [
@@ -45,6 +45,6 @@
             88100.0
         ]
     },
-    "run_date": "2026-11-13",
-    "run_seconds": 3.0
+    "run_date": "2026-12-29",
+    "run_seconds": 2.9
 }

@@ -27,6 +27,7 @@ class Workflow:
     last_year: int  # last year in the default year range
     max_depx: int  # default maximum number of dependents in samples
     pin_file: str  # file that pins the other model's version
+    unreported: tuple = ()  # compare.py variables the model does not report
 
     @property
     def folder(self):
@@ -75,12 +76,12 @@ class Workflow:
 WORKFLOWS = {
     wfl.name: wfl for wfl in [
         Workflow(
-            name="pe_taxsim", model="pe", first_year=2021, last_year=2025,
-            max_depx=5, pin_file="pe_pin.json",
+            name="pe_taxsim", model="pe", first_year=2021, last_year=2026,
+            max_depx=5, pin_file="pe_pin.json", unreported=("v44",),
         ),
         # tax-simulator-gpu records only three dependent ages
         Workflow(
-            name="tbly_ts", model="ts", first_year=2023, last_year=2025,
+            name="tbly_ts", model="ts", first_year=2023, last_year=2026,
             max_depx=3, pin_file="ts_pin.json",
         ),
     ]
