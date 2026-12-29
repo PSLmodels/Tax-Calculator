@@ -2,17 +2,17 @@
     "input_file": "c21.in.csv.gz",
     "input_sha256": "24f64022c028ef3c31de6ecab3a157a9a96f32472c62af9c56f9bc0b5bb50829",
     "output_file": "c21.out-pe.csv.gz",
-    "output_sha256": "be282bcd229a06cb5d0e0d1bad0c1937455c3b1ab6b17fad90e0eef4faf02fd5",
+    "output_sha256": "6d05303b1298516c77d06e8437664c3b4e4bf201c6cd37887f05e6c2fade640b",
     "rows": 10000,
-    "policyengine_taxsim_sha": "253cf3f2393e9d3cd486f6e2051b526e89304f64",
+    "policyengine_taxsim_sha": "1916901a2b9c866e3d3ad64a5459932005645904",
     "pe_cli_options": [
         "--scorp-treatment",
         "active"
     ],
-    "policyengine_taxsim_version": "3.3.1",
-    "policyengine_us_version": "2.104.3",
-    "policyengine_core_version": "3.34.9",
+    "policyengine_taxsim_version": "3.8.5",
+    "policyengine_us_version": "2.276.19",
+    "policyengine_core_version": "3.63.0",
     "python_version_resolved": "3.13.16",
-    "run_date": "2026-11-07",
-    "run_seconds": 20.8
+    "run_date": "2026-12-29",
+    "run_seconds": 27.6
 }

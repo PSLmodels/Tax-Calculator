@@ -62,7 +62,7 @@ derived counts below follow PE's rules for those dependents.
 | `nu06` | age < 6 | 2021 ARPA CTC under-6 amount (`CTC_new_c_under6_bonus`) |
 | `nu13` | age < 13 | dependent-care ALD (reform only) |
 | `f2441` | age < 13 | CDCC qualifying persons |
-| `n24` | age < 17 | CTC qualifying children (2022-2025) |
+| `n24` | age < 17 | CTC qualifying children (2022-2026) |
 | `nu18` | age < 18, **plus** head if `page<18` and spouse if `sage<18` | 2021 CTC child count (`CTC_include17`), which subtracts head/spouse under 18 |
 | `EIC` | `min(3, count of age < 19)` | EITC qualifying children |
 | `elderly_dependents` | age >= 65 | dependent-care ALD (reform only) |
@@ -87,7 +87,7 @@ UBI reform) are not written.
 | `stcg` | `short_term_capital_gains` | `p22250` | copy |
 | `ltcg` | `long_term_capital_gains` | `p23250` | copy |
 | `pensions` | `taxable_private_pension_income` | `e01500`, `e01700` | `e01500 = e01700 = pensions` |
-| `gssi` | `social_security_retirement` | `e02400` | copy |
+| `gssi` | `social_security_retirement_reported` | `e02400` | copy |
 | `pui`+`sui` | per-person `unemployment_compensation` | `e02300` | `e02300 = pui + sui` (the per-person split mattered only for the 2020 exclusion) |
 | `nonprop` | **ignored** by PE (verified) | (none) | generator must write 0; old `e00800`/`AlimonyReceived_frac_in_AGI` handling dropped |
 | `transfers` | `general_assistance` (non-taxable) | (none) | generator writes 0; dropped |
@@ -149,7 +149,7 @@ take their default value of zero.
 Output variables
 ----------------
 
-PE emits 41 columns when `idtl=2`.  The table below maps
+PE emits 40 columns when `idtl=2`.  The table below maps
 each federal column to a Tax-Calculator expression that `../common/run_tc.py`
 computes from the `--dumpdb` output.  "Compare" says whether `../common/compare.py`
 checks the variable (tolerance $1 unless noted).
@@ -169,22 +169,22 @@ ptax_amc` (no `e09800` in these samples).
 | `tfica` | `taxsim_tfica`: employee OASDI and HI, Additional Medicare Tax, full SECA | `payrolltax - ptax_er_p - ptax_er_s` | yes | |
 | `v29` | same as `tfica` | same as `tfica` | no | duplicate of `tfica` |
 | `addmed` | `additional_medicare_tax` | `ptax_amc` | yes | |
-| `v44` | `employee_medicare_tax + additional_medicare_tax` | `FICA_mc_trt_employee * e00200 + ptax_amc` | yes | rate taken from the `Policy` object for the year (0.0145 in 2021-2025) |
+| `v44` | not reported (dropped by policyengine-taxsim after 3.3.1) | `FICA_mc_trt_employee * e00200 + ptax_amc` | no | still compared in the `tbly_ts` workflow; here its parts are covered by `addmed`, `fica`, and `tfica` |
 | `v10` | `adjusted_gross_income` | `c00100` | yes | |
 | `v11` | `tax_unit_taxable_unemployment_compensation` | `e02300` | yes | no UI exclusion after 2020 (`UI_em = 0`) |
 | `v12` | `tax_unit_taxable_social_security` | `c02500` | yes | |
 | `v13` | `standard_deduction` (reported whether or not the unit itemizes) | `standard` | only where TC does not itemize (`c04470 == 0`) | TC zeroes `standard` for itemizers; an itemizing-choice difference shows up in `v18` |
-| `v14` | `exemptions` | `c04600` | yes | zero in 2021-2025 in both models |
+| `v14` | `exemptions` | `c04600` | yes | zero in 2021-2026 in both models |
 | `v17` | `itemized_taxable_income_deductions` (reported whether or not the unit itemizes) | `c04470` | only where TC itemizes (`standard == 0`) | TC zeroes `c04470` for non-itemizers |
 | `qbid` | `qualified_business_income_deduction` | `qbided` | yes | `otherprop` is not QBI in either model (decision D1) |
-| `v18` | `taxable_income` | `c04800` | yes | includes the 2025 senior deduction in both models |
+| `v18` | `taxable_income` | `c04800` | yes | includes the 2025-2026 senior deduction in both models |
 | `v19` | `income_tax_main_rates`: ordinary rates on taxable income less adjusted net capital gain | `c05200` | only where `dwks10 == 0` (`../common/run_tc.py` writes `dwks10` as column `tc_dwks10`) | when there is no preferential income both equal the Schedule X/Y/Z tax on all taxable income; otherwise TC has no matching output, and `v28` is the meaningful check |
 | `v28` | `income_tax_main_rates + capital_gains_tax`: regular tax before credits, excl. AMT | `taxbc` | yes | |
 | `v26` | `amt_income` | `c62100` | yes | |
 | `v27` | `alternative_minimum_tax` (excess over regular tax) | `c09600` | yes | |
 | `niit` | `net_investment_income_tax` | `niit` | yes | |
-| `v22` | 2022-2025: `min(ctc, ctc_limiting_tax_liability)`, where PE's `ctc` includes the $500 credit for other dependents; 2021: `ctc_value = min(ctc, limiting tax + refundable_ctc)` | 2022-2025: `c07220 + odc`; 2021: `c07220 + odc + ctc_new` | yes | TC models the 2021 ARPA increase as `ctc_new`; see watch item W1 |
-| `actc` | `refundable_ctc` | 2022-2025: `c11070`; 2021: `c07220 + ctc_new` | yes | in 2021 TC's `c11070` is 0 because the whole CTC is refundable |
+| `v22` | 2022-2026: `min(ctc, ctc_limiting_tax_liability)`, where PE's `ctc` includes the $500 credit for other dependents; 2021: `ctc_value = min(ctc, limiting tax + refundable_ctc)` | 2022-2026: `c07220 + odc`; 2021: `c07220 + odc + ctc_new` | yes | TC models the 2021 ARPA increase as `ctc_new`; see watch item W1 |
+| `actc` | `refundable_ctc` | 2022-2026: `c11070`; 2021: `c07220 + ctc_new` | yes | in 2021 TC's `c11070` is 0 because the whole CTC is refundable |
 | `v24` | `cdcc` (2021: full refundable credit; otherwise capped at tax) | `c07180 + CDCC_refund` | yes | |
 | `v25` | `eitc` | `eitc` | yes | requires full take-up in TC; see `pe_emulation.json` below |
 | `cares` | `recovery_rebate_credit` | `recovery_rebate_credit` | yes | nonzero only in 2021 |
@@ -194,13 +194,13 @@ ptax_amc` (no `e09800` in these samples).
 
 | TAXSIM | Reason |
 |---|---|
-| `siitax`, `srate`, `srebate`, `v32`, `v34`-`v40` | state items; always 0 with `state=0` |
-| `v42`, `v43` | mapped to `na_pe`, so always 0 |
+| `siitax`, `srate`, `srebate`, `staxbc`, `sctc`, `v32`, `v34`-`v40` | state items; always 0 with `state=0` |
 | `v29` | duplicate of `tfica` |
 | `frate` | different marginal-rate methods (see above) |
 
 `v15`, `v16`, `v20`, `v21`, and `v23` are marked unimplemented in PE
-and are not emitted.
+and are not emitted.  `v42`, `v43`, and `v44` are not in PE's variable
+mapping and so are not emitted either.
 
 ### Year-specific notes
 
@@ -217,6 +217,18 @@ and are not emitted.
   output `senior_deduction`, part of `c04800`); SALT cap raised to
   $40,000 with an income phase-down.  The tips, overtime, and car-loan
   interest deductions have no TAXSIM input and are zero in both models.
+- **2026 (OBBBA)**: itemized deductions reduced by 2/37 of the lesser
+  of their total or the taxable income above the start of the 37%
+  bracket (TC: `ID_reduction_rate`; see causes 4 and 5 in
+  [`SUMMARY.md`](SUMMARY.md)); minimum QBID of $400 when QBI is at
+  least $1,000 and a wider QBID phase-in range (TC: `PT_qbid_min_*`,
+  `PT_qbid_taxinc_gap`); AMT exemption phase-out starting at
+  $500,000/$1,000,000 with a 50% rate (TC: `AMT_em_ps`, `AMT_prt`);
+  and a CDCC maximum rate of 50% with a second phase-down (TC:
+  `CDCC_po1_*`, `CDCC_po2_*`).  The 0.5%-of-AGI charity floor and the
+  charitable deduction for nonitemizers are not exercised, because the
+  samples contain no charitable contributions (`otheritem` is
+  treated as interest by both models).
 
 
 `pe_emulation.json` contents

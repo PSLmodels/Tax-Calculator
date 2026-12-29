@@ -32,7 +32,7 @@ import pandas as pd
 
 VALID_LETTERS = ["a", "b", "c"]
 FIRST_YEAR = 2021
-LAST_YEAR = 2025
+LAST_YEAR = 2026
 DEFAULT_JOBS = 5
 HERE = Path(__file__).resolve().parent
 PIN_FILE = HERE / "pe_pin.json"
@@ -44,8 +44,8 @@ OUTPUT_COLUMNS = (
     + ["v10", "v11", "v12", "v13", "v14", "v17"]
     + ["qbid", "niit", "addmed"]
     + ["v18", "v19", "v22", "v24", "v25", "v26", "v27", "v28", "v29"]
-    + ["v32", "v34", "v35", "v36", "srebate"]
-    + ["v37", "v38", "v39", "v40", "v42", "v43", "v44"]
+    + ["v32", "v34", "v35", "v36", "staxbc", "srebate"]
+    + ["v37", "v38", "v39", "sctc", "v40"]
     + ["actc", "cares", "frate", "srate"]
 )
 
