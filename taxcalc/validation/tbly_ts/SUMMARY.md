@@ -144,26 +144,26 @@ variable  compared  count  max_abs  mean_abs
     niit     10000   8386   980.40    419.68
      v22     10000    442    49.86     25.52
 ===== c26 =====
-c26: 48146 differences (|tc - ts| > 1) in 15 variables
+c26: 46485 differences (|tc - ts| > 1) in 15 variables
 variable  compared  count  max_abs  mean_abs
-  fiitax     10000   8536  1069.20    438.46
+  fiitax     10000   8536  1069.20    438.28
     fica     10000   7205   520.81    325.89
    tfica     10000   7205   520.80    201.10
      v10     10000   2036   260.40    135.04
      v13      2783     73 35500.00  24245.89
-     v17      7217   2220  2702.70    448.65
+     v17      7217   2218  2702.70    447.61
     qbid     10000    489   400.00     41.94
-     v18     10000   3794  5500.00    315.92
-     v19       303    117   717.03    118.59
-     v28     10000   3792   991.52    112.86
-     v26     10000   3759 33000.00   1539.92
+     v18     10000   3793  5500.00    315.24
+     v19       303    117   717.03    118.33
+     v28     10000   3791   991.52    112.62
+     v26     10000   2102 33000.00    787.18
     niit     10000   8359   957.60    424.90
      v22     10000    449    49.97     24.37
     actc     10000      6    39.00     15.17
      v24     10000    106    59.25     17.24
 ```
 
-Every difference is explained by one of the eleven causes below.  For
+Every difference is explained by one of the nine causes below.  For
 2023-2025, this was checked by rerunning TC with a scratch copy of
 `ts_emulation.json` that also sets the TC parameters of causes 2 and 3
 to the TS values: then the only differences left are those of causes
@@ -173,11 +173,11 @@ $0.50, the size of a few EITC rounding differences that are within
 the $1 tolerance).  For 2026, it was checked by rerunning a scratch
 copy of TC changed to follow the TS rule for every cause: then there
 are no differences in a26, b26, and c26.  The number of 2026 units
-given below for each of causes 7-11 is the number that differ when the
+given below for each of causes 7-9 is the number that differ when the
 scratch copy follows the TS rule for every cause but that one.  So the
-numbers for causes 7, 9, and 10 are based on the TS threshold of cause
-8 and include some MFS units (110, 24, and 103 units, respectively)
-with income between that threshold and the start of the 37% bracket.
+number for cause 7 is based on the TS threshold of cause 8 and includes
+110 MFS units with income between that threshold and the start of the
+37% bracket.
 
 | # | Years | Variable(s) | Cause | Wrong model |
 |---|---|---|---|---|
@@ -189,9 +189,7 @@ with income between that threshold and the start of the 37% bracket.
 | 6 | all | `v13`, `v18`, `v26` | Itemize-or-not tie broken differently | neither |
 | 7 | 2026 | `v17`, `v13`, `qbid`, `v18`, `v19`, `v28`, `v26`, `fiitax` | Section 68 reduction does not apply to SALT | TS (law specification) |
 | 8 | 2026 | `v17`, `v18`, `v19`, `v28`, `fiitax` | MFS income threshold of the section 68 reduction | TS (parameter) |
-| 9 | 2026 | `v17`, `v18`, `v19`, `v28`, `fiitax` | Section 68 reduction ignores the QBI deduction | TC |
-| 10 | 2026 | `v26` | Section 68 reduction not undone for the AMT | TC |
-| 11 | 2026 | `qbid`, `v18`, `v28`, `v26`, `v22`, `actc`, `fiitax` | Minimum QBI deduction eligibility and limit | TS (logic) |
+| 9 | 2026 | `qbid`, `v18`, `v28`, `v26`, `v22`, `actc`, `fiitax` | Minimum QBI deduction eligibility and limit | TS (logic) |
 
 ### 1. NIIT net investment income scaled by 0.7 (TS calibration)
 
@@ -230,8 +228,7 @@ QBI deduction (`qbid`), the 2025-2026 SALT limitation and so itemized
 deductions (`v17`), AMT income (`v26`), the regular tax (`v19`, `v28`),
 and `fiitax` in about 1,900 to 2,000 units of each 2024-2026 set-`b`
 and set-`c` sample.  The larger `v18` and `v26` differences in c24 and
-c25 are those of cause 6, and those in c26 are those of causes 6-8 and
-10.
+c25 are those of cause 6, and those in c26 are those of causes 6-8.
 
 **Cause.**  TS's `pr.yaml` gives the OASDI maximum only through 2023
 (when its value, $160,200, is the SSA value) and indexes later values
@@ -350,30 +347,7 @@ the MFS threshold (`limit_tax_value_thresh`) to one-half of the single
 amount ($640,600 / 2 = $320,300).  TS's own MFS rate schedule uses the
 correct $384,350.
 
-### 9. Section 68 reduction and the QBI deduction (TC error)
-
-**Nature.**  In 173 c26 units that itemize, have income above the
-section 68 threshold, and have a QBI deduction of $400 (the new 2026
-minimum), TC's `v17` is lower than it should be by at most $21.63 (2/37
-of $400) and its regular tax is higher by at most $8.65.
-
-**Cause.**  The income measure in IRC 68(a)(2) is net of the QBI
-deduction.  TS subtracts it; TC's `ItemDed`, which runs before the QBI
-deduction is computed, does not.  This is cause 4 in
-[`../pe_taxsim/SUMMARY.md`](../pe_taxsim/SUMMARY.md).
-
-### 10. Section 68 reduction and the AMT (TC error)
-
-**Nature.**  In 2,225 c26 units that itemize and have a section 68
-reduction, TC's AMT income (`v26`) is up to $4,054.06 higher than TS's.
-No c26 unit owes AMT in either model, so this changes no tax.
-
-**Cause.**  IRC 56(b)(1)(E) says that section 68 does not apply in
-computing AMT income, so the reduction must be undone.  TS does that;
-TC's `AMT` does not.  This is cause 5 in
-[`../pe_taxsim/SUMMARY.md`](../pe_taxsim/SUMMARY.md).
-
-### 11. Minimum QBI deduction (TS logic)
+### 9. Minimum QBI deduction (TS logic)
 
 **Nature.**  In three b26 and seven c26 units TC's QBI deduction is the
 $400 minimum and TS's is smaller.  Nine of them have QBI of exactly
@@ -392,14 +366,16 @@ the $400 minimum.
 Errors found
 ------------
 
-The comparison with tax-simulator-gpu found two TC errors, both of
-which begin in 2026 and were also found by the `pe_taxsim` workflow:
+The comparison with tax-simulator-gpu finds no TC errors.  Causes 1-5
+and 7-9 are TS modeling choices or errors, and cause 6 is an error in
+neither model.
 
-- **TC**: cause 9 (the section 68 reduction ignores the QBI deduction).
-- **TC**: cause 10 (the section 68 reduction is not undone for the AMT).
-
-Causes 1-5, 7, 8, and 11 are TS modeling choices or errors, and cause 6
-is an error in neither model.
+The comparison also found two TC errors in the reduction of itemized
+deductions under IRC 68 that begins in 2026, both of which were also
+found by the `pe_taxsim` workflow and have been fixed, and so cause no
+differences now: the reduction ignored the QBI deduction in measuring
+income (IRC 68(a)(2)), and it was not undone in computing AMT income
+(IRC 56(b)(1)).
 
 
 Differences found with the R Tax-Simulator

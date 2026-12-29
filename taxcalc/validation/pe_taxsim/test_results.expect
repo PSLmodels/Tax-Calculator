@@ -59,11 +59,7 @@ variable  compared  count  max_abs  mean_abs
      v18     10000      1   1875.0    1875.0
      v26     10000      1  39000.0   39000.0
 ===== c26 =====
-c26: 3036 differences (|tc - pe| > 1) in 6 variables
+c26: 3 differences (|tc - pe| > 1) in 2 variables
 variable  compared  count  max_abs  mean_abs
-  fiitax     10000    233     7.60      7.53
-     v17      7218    233    21.63     21.51
-     v18     10000    234  1500.00     27.83
-     v19       303      6     7.57      7.56
-     v28     10000    233     7.60      7.53
-     v26     10000   2097 17000.00   2043.65
+     v18     10000      1   1500.0    1500.0
+     v26     10000      2  17000.0   15500.0

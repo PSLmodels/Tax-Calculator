@@ -15,7 +15,8 @@ from taxcalc.calcfunctions import (TaxInc, SchXYZTax, GainsTax,
                                    NetInvIncTax, AMT, EI_PayrollTax, Adj,
                                    CapGainsLoss, AGIIncome,
                                    SSBenefits, UBI, AGI, MiscDed,
-                                   ItemDed, StdDed, AdditionalMedicareTax,
+                                   ItemDed, ItemDedReduction,
+                                   StdDed, AdditionalMedicareTax,
                                    F2441, EITC,
                                    ChildDepTaxCredit, AdditionalCTC, CTC_new,
                                    PersonalTaxCredit, SchR,
@@ -1407,6 +1408,7 @@ class Calculator():
         Call TaxInc through AMT functions.
         """
         TaxInc(self.__policy, self.__records)
+        ItemDedReduction(self.__policy, self.__records)
         SchXYZTax(self.__policy, self.__records)
         GainsTax(self.__policy, self.__records)
         NetInvIncTax(self.__policy, self.__records)
@@ -1456,14 +1458,19 @@ class Calculator():
         # compute the AMT preference add-backs.  Leaving them zeroed
         # from the standard-deduction calculation above understates
         # item_taxes for AMT filing units that itemize.
+        # Note: copies of item and item_phaseout are used here because
+        # ItemDedReduction, which is called in _taxinc_to_amt, changes
+        # c04470 and c21040 in place, and it must start with unreduced
+        # itemized deductions each time it is called.
         self.zeroarray('standard')
         self.array('c21060', item_no_limit)
-        self.array('c21040', item_phaseout)
-        self.array('c04470', item)
+        self.array('c21040', item_phaseout.copy())
+        self.array('c04470', item.copy())
         for cvname in item_component_variable_names:
             self.array(cvname, item_cvar[cvname])
         self._taxinc_to_amt()
         item_taxes = self.array('c05800').copy()
+        item_reduced = self.array('c04470').copy()
         # Replace standard deduction with zero so the filing unit
         # would always be better off itemizing
         # Note: the two tax amounts are equal for a filing unit on the
@@ -1486,7 +1493,7 @@ class Calculator():
             np.absolute(item_taxes - std_taxes) < tie_tol,
             std_taxes > 0.
         )
-        itemizing = np.where(tied, item > std, item_taxes < std_taxes)
+        itemizing = np.where(tied, item_reduced > std, item_taxes < std_taxes)
         self.array('standard', np.where(itemizing, 0., std))
         self.array('c04470', np.where(itemizing, item, 0.))
         self.array('c21060', np.where(itemizing, item_no_limit, 0.))
@@ -1495,6 +1502,7 @@ class Calculator():
             self.array(cvname, np.where(itemizing, item_cvar[cvname], 0.))
         del std
         del item
+        del item_reduced
         del item_no_limit
         del item_phaseout
         del item_cvar

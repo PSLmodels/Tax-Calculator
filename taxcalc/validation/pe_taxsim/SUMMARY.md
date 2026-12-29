@@ -17,8 +17,8 @@ dependents.
 
 There are no payroll tax differences in any sample, and there are no
 differences of any kind in 2022 and 2023.  Federal income tax
-(`fiitax`) differs in only two samples: by $1.53 in 28 units in a21
-(cause 2) and by at most $7.60 in 233 units in c26 (cause 4).
+(`fiitax`) differs in only one sample: by $1.53 in 28 units in a21
+(cause 2).
 
 
 Emulation conventions
@@ -187,25 +187,19 @@ variable  compared  count  max_abs  mean_abs
      v18     10000      1   1875.0    1875.0
      v26     10000      1  39000.0   39000.0
 ===== c26 =====
-c26: 3036 differences (|tc - pe| > 1) in 6 variables
+c26: 3 differences (|tc - pe| > 1) in 2 variables
 variable  compared  count  max_abs  mean_abs
-  fiitax     10000    233     7.60      7.53
-     v17      7218    233    21.63     21.51
-     v18     10000    234  1500.00     27.83
-     v19       303      6     7.57      7.56
-     v28     10000    233     7.60      7.53
-     v26     10000   2097 17000.00   2043.65
+     v18     10000      1   1500.0    1500.0
+     v26     10000      2  17000.0   15500.0
 ```
 
-Every difference is explained by one earlier cause and three new ones
-(3-5).  All the `fiitax` differences are in c26 and come from cause 4:
+Every difference is explained by one earlier cause and one new one
+(3), and there are no `fiitax` differences:
 
 | # | Years | Variable(s) | Units (c21/c22/c23/c24/c25/c26) | Cause | Wrong model |
 |---|---|---|---|---|---|
 | 1 | 2021 | `actc` | 6 / - / - / - / - / - | Regular CTC phase-out reduces the ODC before the refundable CTC | TC |
 | 3 | all | `v18`, `v26` | 0 / 0 / 0 / 1 / 1 / 2 | Itemize-or-not tie broken differently when no tax is owed | neither |
-| 4 | 2026 | `v17`, `v18`, `v19`, `v28`, `fiitax` | - / - / - / - / - / 233 | Section 68 reduction ignores the QBI deduction | TC |
-| 5 | 2026 | `v26` | - / - / - / - / - / 2095 | Section 68 reduction not undone for the AMT | TC |
 
 ### 3. Itemizing when it does not change tax (convention)
 
@@ -252,51 +246,11 @@ The reported differences follow from that choice:
 The choice has no effect on any tax amount, so neither is an error
 and these are reporting differences only.
 
-### 4. Section 68 reduction and the QBI deduction (TC error)
-
-**Nature.**  Every unit itemizes, has income above the start of the
-37% bracket, and has a QBID of $400 (the new 2026 minimum deduction).
-TC's itemized deductions (`v17`) are lower than PE's by $21.62, which
-is 2/37 of $400, or by less when the income above the bracket start
-is close to total itemized deductions.  Taxable income (`v18`) is
-higher by the same amount, which raises `v28`, `fiitax`, and, where
-it is compared, `v19` by at most $7.60.
-
-**Cause.**  Beginning in 2026, IRC 68(a) (as amended by section 70111
-of P.L. 119-21) reduces itemized deductions by 2/37 of the lesser of
-(1) those deductions or (2) taxable income, determined without regard
-to section 68 and increased by the itemized deductions, in excess of
-the start of the 37% bracket.  That income measure is net of every
-other deduction, including the QBID.  PE uses such a measure
-(`taxable_income_before_itemized_deductions`).  TC's `ItemDed`, which
-runs before the QBID is computed, uses AGI less personal exemptions,
-and so overstates the reduction by 2/37 of the QBID whenever (2) is
-the smaller amount.  The error is small in these samples because
-their units with this much income get only the $400 minimum QBID (they
-have no W-2 wages or property); it would be larger for units with a
-larger QBID.
-
-### 5. Section 68 reduction and the AMT (TC error)
-
-**Nature.**  Every unit itemizes and has a section 68 reduction.  TC's
-AMT income (`v26`) is higher than PE's by exactly the amount of TC's
-reduction (at most $3,243) or, for MFS units subject to the
-IRC 55(d)(2) addition to AMT income, by up to 1.5 times that amount
-(at most $4,460).
-
-**Cause.**  IRC 56(b)(1)(E) says that section 68 does not apply in
-computing AMT income, so the reduction must be undone.  PE does that.
-TC's `AMT` undoes the pre-2018 section 68 (Pease) limitation by
-subtracting `c21040`, but the 2026 reduction is not included in
-`c21040`, so it is never undone.  This changes no tax in these
-samples because no c26 unit owes AMT in either model, but it would
-overstate the tax of a unit that does owe AMT.
-
 
 Errors found
 ------------
 
-The comparison found four TC errors and no PE errors:
+The comparison finds two TC errors and no PE errors:
 
 - **TC**: cause 1 (the 2021 split between the refundable CTC and the
   ODC departs from Schedule 8812 lines 14a-14b when the regular
@@ -305,7 +259,10 @@ The comparison found four TC errors and no PE errors:
   liability.
 - **TC**: cause 2 (the 2021 `EITC_ps_addon_MarriedJ` value for filers
   with no children is $5,940 rather than $5,950).
-- **TC**: cause 4 (the 2026 section 68 reduction ignores the QBID).
-- **TC**: cause 5 (the 2026 section 68 reduction is not undone for the
-  AMT).
 - **Neither**: cause 3 (itemization tie-break when no tax is owed).
+
+The comparison also found two TC errors in the reduction of itemized
+deductions under IRC 68 that begins in 2026, both of which have been
+fixed and so cause no differences now: the reduction ignored the QBID
+in measuring income (IRC 68(a)(2)), and it was not undone in computing
+AMT income (IRC 56(b)(1)).
