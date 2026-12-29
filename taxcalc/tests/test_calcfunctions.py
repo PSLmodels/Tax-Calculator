@@ -1015,11 +1015,11 @@ ID_ALL_ITEMS = {
                  (10000., 20000., 10000., 0., 0., 0., 3000., 40000.,
                   37000.),
                  id='Pease reform'),
-    # reduction reform: taxable income 700000 exceeds the 626350 top
-    # bracket threshold by 73650; 20000 - 0.05 * min(20000, 73650)
+    # reduction reform: the reduction is applied in ItemDedReduction and
+    # not in ItemDed, even when taxable income is above the threshold
     pytest.param(ID_REDUCTION_REFORM, {'MARS': 1, 'c00100': 700000.,
                                        'e19200': 20000.},
-                 (0., 0., 20000., 0., 0., 0., 0., 20000., 19000.),
+                 (0., 0., 20000., 0., 0., 0., 0., 20000., 20000.),
                  id='reduction reform'),
     # reduction reform: taxable income below the top bracket threshold
     pytest.param(ID_REDUCTION_REFORM, {'MARS': 1, 'c00100': 600000.,
@@ -1342,6 +1342,128 @@ def test_TaxInc(call_calcfunc, reform, rvars, expected):
     """
     actual = call_calcfunc('TaxInc', reform=reform, **rvars)
     assert np.allclose(actual, expected), f'{actual} != {expected}'
+
+
+# ----------------------------------------------------------------------
+# ItemDedReduction
+# ----------------------------------------------------------------------
+
+
+# ItemDedReduction test cases use the 2026 current-law values: a
+# reduction rate of 0.05405405 (about 2/37) and a start of the 37 percent
+# bracket of 640600 (768700 when married filing jointly).  The returned
+# tuple is (c21040, c04470, c04800).
+
+
+@pytest.mark.parametrize('year, rvars, expected', [
+    # income before itemized deductions is below the start of the bracket
+    pytest.param(2026, {'MARS': 1, 'c00100': 640000., 'c04470': 50000.,
+                        'c04800': 590000.},
+                 (0., 50000., 590000.), id='below threshold'),
+    # excess of 900000 - 640600 is more than itemized deductions:
+    # 0.05405405 * 100000 = 5405.405
+    pytest.param(2026, {'MARS': 1, 'c00100': 900000., 'c04470': 100000.,
+                        'c04800': 800000.},
+                 (5405.405, 94594.595, 805405.405),
+                 id='limited by deductions'),
+    # excess is net of the QBI deduction: 700000 - 400 - 640600 = 59000;
+    # 0.05405405 * 59000 = 3189.18895
+    pytest.param(2026, {'MARS': 1, 'c00100': 700000., 'c04470': 100000.,
+                        'qbided': 400., 'c04800': 599600.},
+                 (3189.18895, 96810.81105, 602789.18895),
+                 id='limited by income'),
+    # excess is net of Sch 1-A deductions:
+    # 800000 - (1000 + 2000 + 3000 + 4000) - 768700 = 21300;
+    # 0.05405405 * 21300 = 1151.351265
+    pytest.param(2026, {'MARS': 2, 'c00100': 800000., 'c04470': 100000.,
+                        'senior_deduction': 1000.,
+                        'tip_income_deduction': 2000.,
+                        'overtime_income_deduction': 3000.,
+                        'auto_loan_interest_deduction': 4000.,
+                        'c04800': 690000.},
+                 (1151.351265, 98848.648735, 691151.351265),
+                 id='Sch 1-A deductions'),
+    # nonitemizer has nothing to reduce
+    pytest.param(2026, {'MARS': 1, 'c00100': 900000., 'c04800': 883900.},
+                 (0., 0., 883900.), id='nonitemizer'),
+    # no reduction before 2026
+    pytest.param(2025, {'MARS': 1, 'c00100': 900000., 'c04470': 100000.,
+                        'c04800': 800000.},
+                 (0., 100000., 800000.), id='before 2026'),
+])
+def test_ItemDedReduction(call_calcfunc, year, rvars, expected):
+    """
+    Tests the ItemDedReduction function against IRC 68 as amended by OBBBA
+    """
+    actual = call_calcfunc('ItemDedReduction', year=year, **rvars)
+    assert np.allclose(actual, expected), f'{actual} != {expected}'
+
+
+def test_section_68_reduction_in_calculator():
+    """
+    Tests that the 2026 section 68 reduction is net of the QBI deduction,
+    is applied only once, and is undone in computing AMT income.  The
+    amounts are those in the 'limited by income' case above.
+    """
+    pol = Policy()
+    pol.set_year(2026)
+    idata = {
+        'RECID': [1], 'MARS': [1], 'e00200': [698000.], 'e00200p': [698000.],
+        'e02000': [2000.], 'e26270': [2000.], 'e19200': [100000.],
+    }
+    recs = Records(data=pd.DataFrame(idata), start_year=2026,
+                   gfactors=None, weights=None)
+    calc = Calculator(policy=pol, records=recs, sync_years=False)
+    calc.calc_all()
+    expected = {
+        'c00100': 700000.,
+        'qbided': 400.,
+        'c21060': 100000.,
+        'c21040': 3189.18895,
+        'c04470': 96810.81105,
+        'c04800': 602789.18895,  # 700000 - 400 - 96810.81105
+        'c62100': 599600.,  # 700000 - 400 - 100000
+    }
+    for name, value in expected.items():
+        actual = calc.array(name)[0]
+        assert np.allclose(actual, value), f'{name}: {actual} != {value}'
+
+
+def test_section_68_reduction_and_QBID():
+    """
+    Tests that Calculator applies the section 68 reduction after
+    determining a QBI deduction that ignores the reduction (IRC section
+    199A(e)(1)), and applies the reduction only once.  (Test from PR 3236.)
+
+    A joint couple in 2026 has 100000 of wages, 900000 of S corporation
+    income (with W-2 wages of 900000), 40000 of mortgage interest, and
+    65000 of cash gifts, of which 0.005 * 1000000 is not deductible.
+    Form 8995-A: line 33 = 1000000 - 100000 = 900000; line 36 = 0.2 *
+    900000 = 180000, which equals line 32.  Section 68: income excess =
+    1000000 - 180000 - 768700 = 51300; reduction = 0.05405405 * 51300 =
+    2772.97.  A second couple is the same except all income is from the S
+    corporation: line 36 = 180000 is less than line 32 = 200000.
+    """
+    data = pd.DataFrame({
+        'RECID': [1, 2],
+        'MARS': [2, 2],
+        'XTOT': [2, 2],
+        'e00200': [100000., 0.],
+        'e00200p': [100000., 0.],
+        'e02000': [900000., 1000000.],
+        'e26270': [900000., 1000000.],
+        'PT_binc_w2_wages': [900000., 900000.],
+        'e19200': [40000., 40000.],
+        'e19800': [65000., 65000.],
+    })
+    recs = Records(data=data, start_year=2026, gfactors=None, weights=None,
+                   adjust_ratios=None)
+    calc = Calculator(policy=Policy(), records=recs)
+    calc.calc_all()
+    assert np.allclose(calc.array('qbided'), 180000.)
+    assert np.allclose(calc.array('c21040'), 2772.97)
+    assert np.allclose(calc.array('c04470'), 97227.03)
+    assert np.allclose(calc.array('c04800'), 722772.97)
 
 
 # ----------------------------------------------------------------------
@@ -1905,6 +2027,16 @@ AMT_CG_BRK3_REFORM = {
                   'dwks14': 230000., 'dwks21': 200000., 'e24515': 30000.,
                   'taxbc': 59063.},
                  (515750., 45897., 104960.), id='part III section 1250'),
+    # section 68 reduction undone (IRC 56(b)(1)(E)): 140000 of itemized
+    # deductions, of which 4000 is disallowed for the regular tax only;
+    # line 4 = 900000 - 136000 - 4000 + 300000 = 1060000;
+    # line 6 = 1060000 - 137000 = 923000;
+    # line 7 = 0.26 * 923000 + 0.02 * (923000 - 239100) = 253658
+    # (test case from PR 3235)
+    pytest.param(None,
+                 {'MARS': 2, 'c00100': 900000., 'c04470': 136000.,
+                  'c21040': 4000., 'cmbtp': 300000., 'taxbc': 200000.},
+                 (1060000., 53658., 253658.), id='section 68 undone'),
 ])
 def test_AMT(call_calcfunc, reform, rvars, expected):
     """

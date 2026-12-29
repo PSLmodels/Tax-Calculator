@@ -219,8 +219,7 @@ mapping and so are not emitted either.
   interest deductions have no TAXSIM input and are zero in both models.
 - **2026 (OBBBA)**: itemized deductions reduced by 2/37 of the lesser
   of their total or the taxable income above the start of the 37%
-  bracket (TC: `ID_reduction_rate`; see causes 4 and 5 in
-  [`SUMMARY.md`](SUMMARY.md)); minimum QBID of $400 when QBI is at
+  bracket (TC: `ID_reduction_rate`); minimum QBID of $400 when QBI is at
   least $1,000 and a wider QBID phase-in range (TC: `PT_qbid_min_*`,
   `PT_qbid_taxinc_gap`); AMT exemption phase-out starting at
   $500,000/$1,000,000 with a 50% rate (TC: `AMT_em_ps`, `AMT_prt`);
