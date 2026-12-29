@@ -114,7 +114,7 @@ def test_calc_and_used_vars(tests_path):
             msg1 += f'VAR NOT CALCULATED: {var}\n'
     # Test (2):
     faux_functions = ['EITCamount', 'SchXYZ', 'TopBracketBelow25',
-                      'BenefitPrograms']
+                      'CTCNewAmount', 'BenefitPrograms']
     found_error2 = False
     msg2 = 'calculated & returned variables are not function arguments\n'
     for fname in fnames:
@@ -2380,6 +2380,17 @@ def test_EITC(call_calcfunc, rvars, expected):
     assert np.allclose(actual, expected), f'{actual} != {expected}'
 
 
+def test_EITC_2021_joint_no_children(call_calcfunc):
+    """
+    Tests that the 2021 phase-out for a childless joint filer starts at
+    17560 (Rev. Proc. 2021-23): 1502 - 0.153 * (20000 - 17560)
+    """
+    actual = call_calcfunc('EITC', year=2021, MARS=2, EIC=0,
+                           age_head=40, age_spouse=40, earned=20000.,
+                           earned_p=20000., c00100=20000.)
+    assert np.allclose(actual, 1128.68), f'{actual} != 1128.68'
+
+
 EITC_INDIV_REFORM = {'EITC_indiv': {2025: True}}
 
 
@@ -3320,8 +3331,10 @@ HOH3 = {'MARS': 4, 'n24': 3, 'nu18': 3, 'nu06': 3, 'age_head': 40,
     # 0.05 * 140000 = 7000 exceeds 6000 + 425
     pytest.param({**HOH3, 'c00100': 340000.}, 0., id='fully phased out'),
     # one other dependent adds 500 ODC to line 8, so the 6250
-    # reduction is fully absorbed by the 6500 tentative CTC and ODC
-    pytest.param({**HOH3, 'XTOT': 5, 'c00100': 325000.}, 425.,
+    # reduction leaves 250 of the 6500 tentative CTC and ODC; the ODC has
+    # first claim on the credit, so its other 250 comes out of ctc_new:
+    # 425 - 250
+    pytest.param({**HOH3, 'XTOT': 5, 'c00100': 325000.}, 175.,
                  id='above CTC_ps with ODC'),
     # joint: 8 * 1600 = 12800 increase capped at 0.05 * 250000 = 12500
     pytest.param({'MARS': 2, 'n24': 8, 'nu18': 8, 'nu06': 8,
@@ -3334,6 +3347,36 @@ def test_CTC_new_2021(call_calcfunc, rvars, expected):
     Tests the CTC_new function under 2021 current law
     """
     actual = call_calcfunc('CTC_new', year=2021, **rvars)
+    assert np.allclose(actual, expected), f'{actual} != {expected}'
+
+
+# The 2021 Schedule 8812 gives the ODC first claim on the whole line 12
+# credit, including the ARPA increase: line 14a = min(line 7, line 12) and
+# line 14b = line 12 - line 14a.  Each case is a head of household with
+# three children under 6, so line 5 = 6000 + 425 above CTC_ps, and with
+# other dependents.  Expected values are lines 14a and 14b.
+@pytest.mark.parametrize('others, agi, line14a, line14b', [
+    # line 12 = 6425 + 500 - 0.05 * 100000 = 1925
+    pytest.param(1, 300000., 500., 1425., id='ODC in pre-ARPA credit'),
+    # line 12 = 6925 - 0.05 * 125000 = 675
+    pytest.param(1, 325000., 500., 175., id='ODC partly in ARPA increase'),
+    # line 12 = 6925 - 0.05 * 130000 = 425, which is less than line 7
+    pytest.param(1, 330000., 425., 0., id='ODC takes all'),
+    # line 12 = 7425 - 0.05 * 145000 = 175
+    pytest.param(2, 345000., 175., 0., id='pre-ARPA credit gone'),
+    # line 12 = 6925 - 0.05 * 140000 < 0
+    pytest.param(1, 340000., 0., 0., id='fully phased out'),
+])
+def test_CTC_ODC_split_2021(call_calcfunc, others, agi, line14a, line14b):
+    """
+    Tests the ODC and refundable CTC split under 2021 current law
+    """
+    rvars = {**HOH3, 'XTOT': 4 + others, 'c00100': agi}
+    c07220, odc, codtc_limited = call_calcfunc(
+        'ChildDepTaxCredit', year=2021, c05800=70000., **rvars)
+    ctc_new = call_calcfunc('CTC_new', year=2021, **rvars)
+    actual = (odc, c07220 + ctc_new, codtc_limited)
+    expected = (line14a, line14b, 0.)
     assert np.allclose(actual, expected), f'{actual} != {expected}'
 
 

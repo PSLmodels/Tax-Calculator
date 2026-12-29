@@ -3355,6 +3355,92 @@ def EITC(eitc_claim_prob_min, eitc_claim_prob_scale, credit_claim_urn,
     return c59660
 
 
+@JIT(nopython=True)
+def CTCNewAmount(CTC_new_c, CTC_new_rt, CTC_new_c_under6_bonus,
+                 CTC_new_ps, CTC_new_prt, CTC_new_for_all,
+                 CTC_is_refundable, exact,
+                 CTC_ps, CTC_prt, line5, line7,
+                 childnum, nu06, c00100, MARS):
+    """
+    Returns the phased-out new refundable child tax credit (before any
+    refund limit) and the part of it that is claimed by the credit for
+    other dependents (ODC).  Called by both ChildDepTaxCredit, which
+    computes the ODC, and CTC_new, which computes ctc_new, so that the
+    two functions split the same total credit.
+
+    The 2021 Schedule 8812 has a single line 12 credit, which includes the
+    ARPA increase, and gives the ODC first claim on it (line 14a), with
+    only the remainder being refundable (line 14b).  When the CTC_ps
+    phase-out leaves less than the full ODC in the pre-ARPA credit, the
+    rest of the ODC comes out of the ARPA increase.
+
+    Parameters
+    ----------
+    CTC_new_c, CTC_new_rt, CTC_new_c_under6_bonus, CTC_new_ps, CTC_new_prt,
+    CTC_new_for_all, CTC_is_refundable, exact, CTC_ps, CTC_prt:
+        See the CTC_new and ChildDepTaxCredit functions
+    line5: float
+        Tentative CTC excluding the new credit
+    line7: float
+        Tentative ODC
+    childnum: int
+        Number of qualifying children
+    nu06: int
+        Number of dependents under 6 years old
+    c00100: float
+        Adjusted Gross Income (AGI)
+    MARS: int
+        Filing (marital) status
+
+    Returns
+    -------
+    new_credit: float
+        New credit after phase-in and phase-outs, including odc_claim
+    odc_claim: float
+        Part of new_credit that is ODC rather than refundable CTC
+    """
+    new_credit = 0.
+    odc_claim = 0.
+    if childnum > 0:
+        posagi = max(c00100, 0.)
+        # (B) tentative credit + optional AGI phase-in
+        new_credit = CTC_new_c * childnum + CTC_new_c_under6_bonus * nu06
+        if not CTC_new_for_all:
+            new_credit = min(CTC_new_rt * posagi, new_credit)
+        # (C) AGI phase-out above CTC_new_ps[MARS-1]
+        ymax = CTC_new_ps[MARS - 1]
+        ctc_ps = CTC_ps[MARS - 1]
+        # ARPA-style structure: new_credit phases out below CTC_ps
+        arpa = CTC_new_prt > 0. and ymax < ctc_ps
+        if posagi > ymax:
+            excess = posagi - ymax
+            if exact == 1:  # exact calculation as on tax form
+                excess = math.ceil(excess / 1000.) * 1000.
+            reduction = CTC_new_prt * excess
+            # IRC section 24(i)(4)(B): reduction cannot exceed CTC_new_prt
+            # times the gap between the CTC_ps and CTC_new_ps thresholds
+            # (2021 Sch 8812 Line 5 Worksheet)
+            if arpa:
+                reduction = min(reduction, CTC_new_prt * (ctc_ps - ymax))
+            new_credit = max(0., new_credit - reduction)
+        # (C2) CTC_ps phase-out of the combined credit: the portion of the
+        # CTC_prt reduction not absorbed by the tentative CTC and ODC in
+        # ChildDepTaxCredit (2021 Sch 8812 lines 8-12) reduces new_credit
+        if arpa and new_credit > 0. and posagi > ctc_ps:
+            excess = posagi - ctc_ps
+            if exact == 1:  # exact calculation as on tax form
+                excess = math.ceil(excess / 1000.) * 1000.
+            remaining = line5 + line7 - CTC_prt * excess
+            new_credit = max(0., new_credit - max(0., -remaining))
+            # (C3) ODC has first claim on the combined credit: the portion of
+            # the ODC not covered by what remains of the tentative CTC and ODC
+            # is taken from new_credit (2021 Sch 8812 lines 14a-14b)
+            if CTC_is_refundable:
+                uncovered_odc = max(0., line7 - max(0., remaining))
+                odc_claim = min(new_credit, uncovered_odc)
+    return (new_credit, odc_claim)
+
+
 @iterate_jit(nopython=True)
 def ChildDepTaxCredit(age_head, age_spouse, nu18, n24, MARS, c00100, XTOT, num,
                       c05800, e07260, CR_ResidentialEnergy_hc,
@@ -3366,6 +3452,8 @@ def ChildDepTaxCredit(age_head, age_spouse, nu18, n24, MARS, c00100, XTOT, num,
                       CTC_c, CTC_ps, CTC_prt, exact, ODC_c,
                       CTC_c_under6_bonus, nu06,
                       CTC_is_refundable, CTC_include17, ODC_is_refundable,
+                      CTC_new_c, CTC_new_rt, CTC_new_c_under6_bonus,
+                      CTC_new_ps, CTC_new_prt, CTC_new_for_all,
                       c07220, odc, codtc_limited):
     """
     Computes nonrefundable Child Tax Credit and Credit for Other Dependents
@@ -3427,6 +3515,11 @@ def ChildDepTaxCredit(age_head, age_spouse, nu18, n24, MARS, c00100, XTOT, num,
     ODC_is_refundable: bool
         Reform-only switch: ODC share of line 12 is not limited by tax
         liability (it is refunded in IITAX)
+    CTC_new_c, CTC_new_rt, CTC_new_c_under6_bonus, CTC_new_ps, CTC_new_prt,
+    CTC_new_for_all:
+        Parameters of the new refundable CTC (see CTC_new), which are used
+        only when CTC_is_refundable is true to compute the part of the ODC
+        that is taken from the new credit
     c07220: float
         Child tax credit (adjusted) from Form 8812
     odc: float
@@ -3468,7 +3561,22 @@ def ChildDepTaxCredit(age_head, age_spouse, nu18, n24, MARS, c00100, XTOT, num,
         line12 = max(0., line8 - CTC_prt * excess)
     else:
         line12 = line8
-    if line12 > 0.:
+    if CTC_is_refundable:  # skip tax-liability cap (as in 2021)
+        # part of ODC taken from the new credit computed in CTC_new
+        _, odc_claim = CTCNewAmount(
+            CTC_new_c, CTC_new_rt, CTC_new_c_under6_bonus,
+            CTC_new_ps, CTC_new_prt, CTC_new_for_all,
+            CTC_is_refundable, exact,
+            CTC_ps, CTC_prt, line5, line7,
+            childnum, nu06, c00100, MARS)
+        # 2021 Sch 8812 line 14a: ODC portion comes first; ODC is
+        # then limited by tax liability in NonrefundableCredits
+        odc = min(line7, line12)
+        # 2021 Sch 8812 line 14b: refundable CTC is the remainder
+        c07220 = line12 - odc
+        odc += odc_claim
+        codtc_limited = 0.
+    elif line12 > 0.:
         # Credit Limit Worksheet A: cap by c05800 minus other nonrefundable
         # credits already used (Sch 3 lines 1, 2, 3, 4, 5a, 6d)
         clwA_other = (e07300 * (1. - CR_ForeignTax_hc) +         # foreign tax
@@ -3478,14 +3586,7 @@ def ChildDepTaxCredit(age_head, age_spouse, nu18, n24, MARS, c00100, XTOT, num,
                       e07260 * (1. - CR_ResidentialEnergy_hc) +  # res energy
                       c07200)                                    # Schedule R
         clwA_limit = max(0., c05800 - clwA_other)
-        if CTC_is_refundable:  # skip tax-liability cap (as in 2021)
-            # 2021 Sch 8812 line 14a: ODC portion comes first; ODC is
-            # then limited by tax liability in NonrefundableCredits
-            odc = min(line7, line12)
-            # 2021 Sch 8812 line 14b: refundable CTC is the remainder
-            c07220 = line12 - odc
-            codtc_limited = 0.
-        elif ODC_is_refundable:  # reform-only: ODC not limited by tax
+        if ODC_is_refundable:  # reform-only: ODC not limited by tax
             # ODC gets its line 7 share of line 12 (the same split as
             # below when line 12 is not tax limited); ODC is then
             # routed to the refundable side in IITAX
@@ -4662,6 +4763,7 @@ def CTC_new(CTC_new_c, CTC_new_rt, CTC_new_c_under6_bonus,
             CTC_new_refund_limited, CTC_new_refund_limit_payroll_rt,
             CTC_new_refund_limited_all_payroll, payrolltax, exact,
             CTC_c, CTC_c_under6_bonus, CTC_ps, CTC_prt, ODC_c,
+            CTC_is_refundable,
             n24, nu06, age_head, age_spouse, nu18, XTOT, num,
             c00100, MARS, ptax_oasdi, c09200, ctc_new):
     """
@@ -4697,6 +4799,12 @@ def CTC_new(CTC_new_c, CTC_new_rt, CTC_new_c_under6_bonus,
           `ctc_new` (2021 Sch 8812 lines 8-12); the part of that reduction
           not absorbed by the tentative CTC and ODC in `ChildDepTaxCredit`
           reduces `ctc_new`.
+      (C3) ODC first claim, only when (C2) applies and `CTC_is_refundable`
+          is true: any part of the ODC not covered by what remains of the
+          tentative CTC and ODC is moved from `ctc_new` to `odc` (2021
+          Sch 8812 lines 14a-14b).
+          Sections (B) through (C3) are computed in `CTCNewAmount`, which
+          is also called by `ChildDepTaxCredit`.
       (D) reform-only payroll-tax refundability cap: when
           `CTC_new_refund_limited=true`, the portion of `ctc_new` exceeding
           pre-refundable-credits liability `c09200` is capped at
@@ -4754,6 +4862,8 @@ def CTC_new(CTC_new_c, CTC_new_rt, CTC_new_c_under6_bonus,
         `ChildDepTaxCredit` phase-out rate; used in section (C2).
     ODC_c: float
         Maximum credit per other dependent; used in section (C2).
+    CTC_is_refundable: bool
+        Whether the CTC is fully refundable; used in section (C3).
     n24: int
         Number of CTC-eligible children (a condition for which is being
         under age 17).
@@ -4798,38 +4908,16 @@ def CTC_new(CTC_new_c, CTC_new_rt, CTC_new_c_under6_bonus,
     else:
         childnum = n24
     if childnum > 0:
-        posagi = max(c00100, 0.)
-        # (B) tentative credit + optional AGI phase-in
-        ctc_new = CTC_new_c * childnum + CTC_new_c_under6_bonus * nu06
-        if not CTC_new_for_all:
-            ctc_new = min(CTC_new_rt * posagi, ctc_new)
-        # (C) AGI phase-out above CTC_new_ps[MARS-1]
-        ymax = CTC_new_ps[MARS - 1]
-        ctc_ps = CTC_ps[MARS - 1]
-        # ARPA-style structure: ctc_new phases out below CTC_ps
-        arpa = CTC_new_prt > 0. and ymax < ctc_ps
-        if posagi > ymax:
-            excess = posagi - ymax
-            if exact == 1:  # exact calculation as on tax form
-                excess = math.ceil(excess / 1000.) * 1000.
-            reduction = CTC_new_prt * excess
-            # IRC section 24(i)(4)(B): reduction cannot exceed CTC_new_prt
-            # times the gap between the CTC_ps and CTC_new_ps thresholds
-            # (2021 Sch 8812 Line 5 Worksheet)
-            if arpa:
-                reduction = min(reduction, CTC_new_prt * (ctc_ps - ymax))
-            ctc_new = max(0., ctc_new - reduction)
-        # (C2) CTC_ps phase-out of the combined credit: the portion of the
-        # CTC_prt reduction not absorbed by the tentative CTC and ODC in
-        # ChildDepTaxCredit (2021 Sch 8812 lines 8-12) reduces ctc_new
-        if arpa and ctc_new > 0. and posagi > ctc_ps:
-            excess = posagi - ctc_ps
-            if exact == 1:  # exact calculation as on tax form
-                excess = math.ceil(excess / 1000.) * 1000.
-            line5 = CTC_c * childnum + CTC_c_under6_bonus * nu06
-            line7 = ODC_c * max(0, XTOT - childnum - num)
-            unabsorbed = max(0., CTC_prt * excess - (line5 + line7))
-            ctc_new = max(0., ctc_new - unabsorbed)
+        line5 = CTC_c * childnum + CTC_c_under6_bonus * nu06
+        line7 = ODC_c * max(0, XTOT - childnum - num)
+        # (B), (C), (C2), and (C3)
+        new_credit, odc_claim = CTCNewAmount(
+            CTC_new_c, CTC_new_rt, CTC_new_c_under6_bonus,
+            CTC_new_ps, CTC_new_prt, CTC_new_for_all,
+            CTC_is_refundable, exact,
+            CTC_ps, CTC_prt, line5, line7,
+            childnum, nu06, c00100, MARS)
+        ctc_new = new_credit - odc_claim
         # (D) reform-only payroll-tax cap on the refund portion
         if ctc_new > 0. and CTC_new_refund_limited:
             refund_new = max(0., ctc_new - c09200)
