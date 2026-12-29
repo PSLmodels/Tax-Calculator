@@ -698,7 +698,7 @@ auto_loan_interest_deduction: float
 ## ItemDed
 
 ```python
-def ItemDed(e17500, e18400, e18500, e19200, e19800, e20100, e20400, g20500, MARS, age_head, age_spouse, c00100, c04600, c04470, c21040, c21060, c17000, c18300, c19200, c19700, c20500, c20800, II_brk6, ID_ps, ID_Medical_frt, ID_Medical_frt_add4aged, ID_Medical_hc, ID_Casualty_frt, ID_Casualty_hc, ID_Miscellaneous_frt, ID_Miscellaneous_hc, ID_Charity_crt_all, ID_Charity_crt_noncash, ID_prt, ID_crt, ID_c, ID_StateLocalTax_hc, ID_Charity_frt, ID_Charity_hc, ID_InterestPaid_hc, ID_RealEstate_hc, ID_Medical_c, ID_StateLocalTax_c, ID_RealEstate_c, ID_InterestPaid_c, ID_Charity_c, ID_Casualty_c, ID_Miscellaneous_c, ID_AllTaxes_c, ID_AllTaxes_hc, ID_AllTaxes_c_ps, ID_AllTaxes_c_po_rate, ID_AllTaxes_c_po_floor, ID_StateLocalTax_crt, ID_RealEstate_crt, ID_Charity_f, ID_reduction_rate)
+def ItemDed(e17500, e18400, e18500, e19200, e19800, e20100, e20400, g20500, MARS, age_head, age_spouse, c00100, c04470, c21040, c21060, c17000, c18300, c19200, c19700, c20500, c20800, ID_ps, ID_Medical_frt, ID_Medical_frt_add4aged, ID_Medical_hc, ID_Casualty_frt, ID_Casualty_hc, ID_Miscellaneous_frt, ID_Miscellaneous_hc, ID_Charity_crt_all, ID_Charity_crt_noncash, ID_prt, ID_crt, ID_c, ID_StateLocalTax_hc, ID_Charity_frt, ID_Charity_hc, ID_InterestPaid_hc, ID_RealEstate_hc, ID_Medical_c, ID_StateLocalTax_c, ID_RealEstate_c, ID_InterestPaid_c, ID_Charity_c, ID_Casualty_c, ID_Miscellaneous_c, ID_AllTaxes_c, ID_AllTaxes_hc, ID_AllTaxes_c_ps, ID_AllTaxes_c_po_rate, ID_AllTaxes_c_po_floor, ID_StateLocalTax_crt, ID_RealEstate_crt, ID_Charity_f)
 ```
 
 [source](https://github.com/PSLmodels/Tax-Calculator/blob/master/taxcalc/calcfunctions.py#L1071)
@@ -715,14 +715,15 @@ section; reform/legacy plumbing (per-section haircuts ``_hc``,
 per-section MARS-indexed dollar caps ``_c``, and AGI-fraction
 caps/floors absent from the form) is interleaved.
 
-Three post-Sch-A reform/legacy operations apply to the line-17
+Two post-Sch-A reform/legacy operations apply to the line-17
 total ``c21060``: (1) the §68 Pease limitation (repealed by TCJA
-for 2018-2025; parameters retained for reform use); (2) the OBBBA
-top-bracket reduction (``ID_reduction_rate``, mutually exclusive
-with Pease via assert); (3) a reform hard cap ``ID_c`` on total
-itemized deductions. No attempt is made to adjust the per-section
-components for these post-total limitations; only ``c04470``
-reflects them.
+for 2018-2025; parameters retained for reform use); (2) a reform
+hard cap ``ID_c`` on total itemized deductions. No attempt is made
+to adjust the per-section components for these post-total
+limitations; only ``c04470`` reflects them.  The OBBBA §68
+top-bracket reduction (``ID_reduction_rate``) is applied to
+``c04470`` later, by ``ItemDedLimit``, because it depends on the
+QBI deduction.
 
 Unmodeled Schedule A items: line 5c (state and local personal
 property taxes), line 6 (other taxes), line 13 (charity carryover
@@ -745,11 +746,6 @@ age_spouse: int
     Age in years of spouse
 c00100: float
     Adjusted gross income (Form 1040 line 11)
-c04600: float
-    Personal exemptions after phase out (used by OBBBA reduction
-    block to derive a taxable-income proxy)
-II_brk6: list
-    Bottom of top income tax rate bracket (used by OBBBA reduction)
 -- Sch A Medical and Dental Expenses (lines 1-4) --
 e17500: float
     Medical and dental expenses paid (Sch A line 1)
@@ -845,8 +841,6 @@ ID_prt: float
     Pease phaseout rate
 ID_crt: float
     Pease maximum-phaseout fraction of total itemizable amount
-ID_reduction_rate: float
-    OBBBA top-bracket reduction rate on itemized deductions
 ID_c: list
     Reform hard cap on total itemized deductions (per MARS)
 -- iterate_jit Records-bound outputs (also appear as inputs) --
@@ -867,8 +861,8 @@ c21040: float
 c21060: float
     Sch A line 17 (gross total before Pease / OBBBA / reform cap)
 c04470: float
-    Final itemized deductions after Pease / OBBBA / reform cap
-    (zero for non-itemizers)
+    Itemized deductions after Pease / reform cap, but before the
+    OBBBA reduction applied by ItemDedLimit
 
 Returns
 -------
@@ -882,7 +876,7 @@ c17000, c18300, c19200, c19700, c20500, c20800, c21040, c21060, c04470
 def AdditionalMedicareTax(MARS, e00200, pencon_p, pencon_s, e00900p, e00900s, e02100p, e02100s, k1bx14p, k1bx14s, FICA_ss_trt_employer, FICA_ss_trt_employee, FICA_mc_trt_employer, FICA_mc_trt_employee, SECA_Earnings_deminimus, AMEDT_ec, AMEDT_rt, ptax_amc)
 ```
 
-[source](https://github.com/PSLmodels/Tax-Calculator/blob/master/taxcalc/calcfunctions.py#L1391)
+[source](https://github.com/PSLmodels/Tax-Calculator/blob/master/taxcalc/calcfunctions.py#L1375)
 
 ```text
 Form 8959 Additional Medicare Tax. Liability flows into Schedule 2
@@ -981,7 +975,7 @@ ptax_amc: float
 def StdDed(DSI, earned, STD, age_head, age_spouse, STD_Aged, STD_Dep, STD_Dep_earned_add, MARS, MIDR, blind_head, blind_spouse, standard, e19800, STD_charity_ded_nonitemizers_max)
 ```
 
-[source](https://github.com/PSLmodels/Tax-Calculator/blob/master/taxcalc/calcfunctions.py#L1516)
+[source](https://github.com/PSLmodels/Tax-Calculator/blob/master/taxcalc/calcfunctions.py#L1500)
 
 ```text
 Computes standard deduction (Form 1040 line 12).
@@ -1058,7 +1052,7 @@ standard: float
 def TaxInc(c00100, standard, c04470, c04600, MARS, e00900, c03260, e03270, e03300, e26270, e02100, e27200, e00650, e01100, p22250, p23250, senior_deduction, overtime_income_deduction, tip_income_deduction, auto_loan_interest_deduction, PT_SSTB_income, PT_binc_w2_wages, PT_ubia_property, PT_qbid_rt, PT_qbid_limited, PT_qbid_taxinc_thd, PT_qbid_taxinc_gap, PT_qbid_w2_wages_rt, PT_qbid_alt_w2_wages_rt, PT_qbid_alt_property_rt, PT_qbid_ps, PT_qbid_prt, PT_qbid_min_ded, PT_qbid_min_qbi, c04800, qbided)
 ```
 
-[source](https://github.com/PSLmodels/Tax-Calculator/blob/master/taxcalc/calcfunctions.py#L1630)
+[source](https://github.com/PSLmodels/Tax-Calculator/blob/master/taxcalc/calcfunctions.py#L1614)
 
 ```text
 Form 1040 lines 13-15 (2025): the §199A pass-through Qualified
@@ -1220,13 +1214,72 @@ qbided: float
     Qualified Business Income deduction (Form 1040 line 13)
 ```
 
+## ItemDedLimit
+
+```python
+def ItemDedLimit(c00100, c04600, qbided, MARS, c21040, senior_deduction, overtime_income_deduction, tip_income_deduction, auto_loan_interest_deduction, II_brk6, ID_reduction_rate, c04470, c04800)
+```
+
+[source](https://github.com/PSLmodels/Tax-Calculator/blob/master/taxcalc/calcfunctions.py#L1915)
+
+```text
+Applies the OBBBA (2026+) §68 overall limitation on itemized
+deductions, following the Itemized Deduction Worksheet for line 18
+in the (draft) 2026 Schedule A instructions.
+
+Itemized deductions are reduced by ID_reduction_rate times the lesser
+of (1) the itemized deductions or (2) the excess over the start of the
+top income tax bracket of taxable income computed before subtracting
+itemized deductions.  Taxable income is net of the QBI deduction, so
+this function is called after TaxInc, which computes the QBI deduction
+using unlimited itemized deductions because IRC 199A(e)(1) says that
+§68 is ignored when determining the QBI deduction.
+
+Parameters
+----------
+c00100: float
+    Adjusted gross income (Form 1040 line 11)
+c04600: float
+    Personal exemptions after phase out (reform-only in 2026+)
+qbided: float
+    Qualified Business Income (QBI) deduction
+MARS: int
+    Filing marital status (1=single, 2=joint, 3=separate,
+                           4=household-head, 5=widow(er))
+c21040: float
+    Itemized deductions that are phased out by Pease
+senior_deduction: float
+    Enhanced deduction for seniors (Sch 1-A Part V)
+overtime_income_deduction: float
+    Overtime-compensation deduction (Sch 1-A Part III)
+tip_income_deduction: float
+    Tip-income deduction (Sch 1-A Part II)
+auto_loan_interest_deduction: float
+    Passenger-vehicle loan interest deduction (Sch 1-A Part IV)
+II_brk6: list
+    Bottom of top income tax rate bracket
+ID_reduction_rate: float
+    OBBBA top-bracket reduction rate on itemized deductions
+c04470: float
+    Itemized deductions (zero for non-itemizers)
+c04800: float
+    Regular taxable income
+
+Returns
+-------
+c04470: float
+    Itemized deductions after the §68 limitation
+c04800: float
+    Regular taxable income after the §68 limitation
+```
+
 ## SchXYZ
 
 ```python
 def SchXYZ(taxable_income, MARS, II_rt1, II_rt2, II_rt3, II_rt4, II_rt5, II_rt6, II_rt7, II_rt8, II_brk1, II_brk2, II_brk3, II_brk4, II_brk5, II_brk6, II_brk7)
 ```
 
-[source](https://github.com/PSLmodels/Tax-Calculator/blob/master/taxcalc/calcfunctions.py#L1931)
+[source](https://github.com/PSLmodels/Tax-Calculator/blob/master/taxcalc/calcfunctions.py#L1990)
 
 ```text
 Function that returns tax amount given the progressive tax rate
@@ -1282,7 +1335,7 @@ Regular individual income tax liability on all taxable income
 def SchXYZTax(c04800, MARS, II_rt1, II_rt2, II_rt3, II_rt4, II_rt5, II_rt6, II_rt7, II_rt8, II_brk1, II_brk2, II_brk3, II_brk4, II_brk5, II_brk6, II_brk7, c05200)
 ```
 
-[source](https://github.com/PSLmodels/Tax-Calculator/blob/master/taxcalc/calcfunctions.py#L2020)
+[source](https://github.com/PSLmodels/Tax-Calculator/blob/master/taxcalc/calcfunctions.py#L2079)
 
 ```text
 Function that routes c04800 (regular taxable income) through the
@@ -1297,7 +1350,7 @@ for the semantics of MARS, II_rt?, and II_brk?.
 def TopBracketBelow25(MARS, II_rt1, II_rt2, II_rt3, II_rt4, II_rt5, II_rt6, II_rt7, II_rt8, II_brk1, II_brk2, II_brk3, II_brk4, II_brk5, II_brk6, II_brk7)
 ```
 
-[source](https://github.com/PSLmodels/Tax-Calculator/blob/master/taxcalc/calcfunctions.py#L2040)
+[source](https://github.com/PSLmodels/Tax-Calculator/blob/master/taxcalc/calcfunctions.py#L2099)
 
 ```text
 Function that returns the amount of taxable income taxed at an
@@ -1356,7 +1409,7 @@ Amount of taxable income taxed at an ordinary rate below 25 percent
 def GainsTax(e00650, c01000, c23650, p23250, e01100, e58990, e24515, e24518, MARS, c04800, c05200, II_rt1, II_rt2, II_rt3, II_rt4, II_rt5, II_rt6, II_rt7, II_rt8, II_brk1, II_brk2, II_brk3, II_brk4, II_brk5, II_brk6, II_brk7, CG_nodiff, CG_rt1, CG_rt2, CG_rt3, CG_rt4, CG_brk1, CG_brk2, CG_brk3, dwks10, dwks13, dwks14, dwks21, dwks45, c05700, taxbc)
 ```
 
-[source](https://github.com/PSLmodels/Tax-Calculator/blob/master/taxcalc/calcfunctions.py#L2118)
+[source](https://github.com/PSLmodels/Tax-Calculator/blob/master/taxcalc/calcfunctions.py#L2177)
 
 ```text
 Computes the regular-tax preference for long-term capital gains and
@@ -1507,7 +1560,7 @@ taxbc: float
 def AMT(e07300, dwks13, standard, f6251, c00100, c17000, c18300, taxbc, c04470, c20800, c21040, e24515, MARS, dwks21, dwks14, c05700, e62900, e00700, dwks10, age_head, earned, cmbtp, qbided, tip_income_deduction, overtime_income_deduction, auto_loan_interest_deduction, AMT_child_em_c_age, AMT_brk1, AMT_em, AMT_prt, AMT_rt1, AMT_rt2_addon, AMT_child_em, AMT_em_ps, AMT_Medical_frt, AMT_CG_brk1, AMT_CG_brk2, AMT_CG_brk3, AMT_CG_rt1, AMT_CG_rt2, AMT_CG_rt3, AMT_CG_rt4, AMT_CG_rt1250, c05800, c09600, c62100)
 ```
 
-[source](https://github.com/PSLmodels/Tax-Calculator/blob/master/taxcalc/calcfunctions.py#L2387)
+[source](https://github.com/PSLmodels/Tax-Calculator/blob/master/taxcalc/calcfunctions.py#L2446)
 
 ```text
 Computes Form 6251 (2025) Alternative Minimum Tax (AMT).
@@ -1705,7 +1758,7 @@ c05800: float
 def NetInvIncTax(e00300, e00600, e01100, e02000, e26270, c01000, c00100, NIIT_thd, MARS, NIIT_PT_taxed, NIIT_rt, niit)
 ```
 
-[source](https://github.com/PSLmodels/Tax-Calculator/blob/master/taxcalc/calcfunctions.py#L2715)
+[source](https://github.com/PSLmodels/Tax-Calculator/blob/master/taxcalc/calcfunctions.py#L2774)
 
 ```text
 Computes the Net Investment Income Tax (NIIT) per Form 8960 (2025),
@@ -1814,7 +1867,7 @@ niit: float
 def F2441(MARS, earned_p, earned_s, f2441, CDCC_c, e32800, exact, c00100, CDCC_ps1, CDCC_ps2, CDCC_po1_rate_max, CDCC_po1_rate_min, CDCC_po2_rate_min, CDCC_po1_step_size, CDCC_po2_step_size, CDCC_po_rate_per_step, CDCC_refundable, c05800, e07300, c32800, c07180, CDCC_refund)
 ```
 
-[source](https://github.com/PSLmodels/Tax-Calculator/blob/master/taxcalc/calcfunctions.py#L2841)
+[source](https://github.com/PSLmodels/Tax-Calculator/blob/master/taxcalc/calcfunctions.py#L2900)
 
 ```text
 Calculates Form 2441 (2025) Child and Dependent Care Expenses credit.
@@ -1924,7 +1977,7 @@ CDCC_refund: float
 def EITCamount(basic_frac, phasein_rate, earnings, max_amount, phaseout_start, agi, phaseout_rate)
 ```
 
-[source](https://github.com/PSLmodels/Tax-Calculator/blob/master/taxcalc/calcfunctions.py#L3003)
+[source](https://github.com/PSLmodels/Tax-Calculator/blob/master/taxcalc/calcfunctions.py#L3062)
 
 ```text
 Returns the EIC Worksheet A (or B) line 6 amount: the smaller of
@@ -1975,7 +2028,7 @@ eitc: float
 def EITC(eitc_claim_prob_min, eitc_claim_prob_scale, credit_claim_urn, MARS, DSI, c00100, e00300, e00400, e00600, c01000, e01100, e02000, e26270, age_head, age_spouse, earned, earned_p, earned_s, EIC, EITC_ps, EITC_MinEligAge, EITC_MaxEligAge, EITC_ps_addon_MarriedJ, EITC_rt, EITC_c, EITC_prt, EITC_basic_frac, EITC_InvestIncome_c, EITC_excess_InvestIncome_rt, EITC_indiv, EITC_sep_filers_elig, c59660)
 ```
 
-[source](https://github.com/PSLmodels/Tax-Calculator/blob/master/taxcalc/calcfunctions.py#L3057)
+[source](https://github.com/PSLmodels/Tax-Calculator/blob/master/taxcalc/calcfunctions.py#L3116)
 
 ```text
 Computes Earned Income Tax Credit (Form 1040 line 27a).
@@ -2144,7 +2197,7 @@ c59660: float
 def ChildDepTaxCredit(age_head, age_spouse, nu18, n24, MARS, c00100, XTOT, num, c05800, e07260, CR_ResidentialEnergy_hc, e07300, CR_ForeignTax_hc, c07180, c07230, e07240, CR_RetirementSavings_hc, c07200, CTC_c, CTC_ps, CTC_prt, exact, ODC_c, CTC_c_under6_bonus, nu06, CTC_is_refundable, CTC_include17, ODC_is_refundable, c07220, odc, codtc_limited)
 ```
 
-[source](https://github.com/PSLmodels/Tax-Calculator/blob/master/taxcalc/calcfunctions.py#L3290)
+[source](https://github.com/PSLmodels/Tax-Calculator/blob/master/taxcalc/calcfunctions.py#L3349)
 
 ```text
 Computes nonrefundable Child Tax Credit and Credit for Other Dependents
@@ -2231,7 +2284,7 @@ codtc_limited: float
 def PersonalTaxCredit(MARS, c00100, XTOT, nu18, II_credit, II_credit_ps, II_credit_prt, II_credit_nr, II_credit_nr_ps, II_credit_nr_prt, RRC_c, RRC_ps, RRC_pe, RRC_prt, RRC_c_kids, RRC_c_unit, personal_refundable_credit, personal_nonrefundable_credit, recovery_rebate_credit)
 ```
 
-[source](https://github.com/PSLmodels/Tax-Calculator/blob/master/taxcalc/calcfunctions.py#L3445)
+[source](https://github.com/PSLmodels/Tax-Calculator/blob/master/taxcalc/calcfunctions.py#L3504)
 
 ```text
 Computes three reform-construct credits. None corresponds to a 2025
@@ -2333,7 +2386,7 @@ recovery_rebate_credit: float
 def AmOppCreditParts(exact, e87521, num, c00100, CR_AmOppRefundable_hc, CR_AmOppNonRefundable_hc, c10960, c87668)
 ```
 
-[source](https://github.com/PSLmodels/Tax-Calculator/blob/master/taxcalc/calcfunctions.py#L3582)
+[source](https://github.com/PSLmodels/Tax-Calculator/blob/master/taxcalc/calcfunctions.py#L3641)
 
 ```text
 Computes the American Opportunity Credit (AOTC) refundable and
@@ -2419,7 +2472,7 @@ c87668: float
 def SchR(age_head, age_spouse, MARS, c00100, c05800, e07300, c07180, e02400, c02500, e01500, e01700, CR_SchR_hc, c07200)
 ```
 
-[source](https://github.com/PSLmodels/Tax-Calculator/blob/master/taxcalc/calcfunctions.py#L3683)
+[source](https://github.com/PSLmodels/Tax-Calculator/blob/master/taxcalc/calcfunctions.py#L3742)
 
 ```text
 Calculates Schedule R (2025) Credit for the Elderly or the Disabled,
@@ -2538,7 +2591,7 @@ c07200: float
 def EducationTaxCredit(exact, e87530, MARS, c00100, c05800, e07300, c07180, c07200, c87668, LLC_Expense_c, ETC_pe_Single, ETC_pe_Married, CR_Education_hc, c07230)
 ```
 
-[source](https://github.com/PSLmodels/Tax-Calculator/blob/master/taxcalc/calcfunctions.py#L3843)
+[source](https://github.com/PSLmodels/Tax-Calculator/blob/master/taxcalc/calcfunctions.py#L3902)
 
 ```text
 Computes Education Tax Credits (`c07230`, Schedule 3 line 3) from
@@ -2648,7 +2701,7 @@ c07230: float
 def CharityCredit(e19800, e20100, c00100, CR_Charity_rt, CR_Charity_f, CR_Charity_frt, MARS, charity_credit)
 ```
 
-[source](https://github.com/PSLmodels/Tax-Calculator/blob/master/taxcalc/calcfunctions.py#L3985)
+[source](https://github.com/PSLmodels/Tax-Calculator/blob/master/taxcalc/calcfunctions.py#L4044)
 
 ```text
 Computes nonrefundable credit for charitable giving (a reform
@@ -2705,7 +2758,7 @@ charity_credit: float
 def NonrefundableCredits(c05800, e07240, e07260, e07300, e07400, e07600, p08000, odc, personal_nonrefundable_credit, CTC_is_refundable, ODC_is_refundable, CR_RetirementSavings_hc, CR_ForeignTax_hc, CR_ResidentialEnergy_hc, CR_GeneralBusiness_hc, CR_MinimumTax_hc, CR_OtherCredits_hc, charity_credit, c07180, c07200, c07220, c07230, c07240, c07260, c07300, c07400, c07600, c08000)
 ```
 
-[source](https://github.com/PSLmodels/Tax-Calculator/blob/master/taxcalc/calcfunctions.py#L4044)
+[source](https://github.com/PSLmodels/Tax-Calculator/blob/master/taxcalc/calcfunctions.py#L4103)
 
 ```text
 Sequentially limits nonrefundable credits against remaining income
@@ -2878,7 +2931,7 @@ personal_nonrefundable_credit: float
 def AdditionalCTC(actc_claim_prob_min, actc_claim_prob_scale, credit_claim_urn, codtc_limited, ACTC_c, n24, earned, ACTC_Income_thd, ACTC_rt, nu06, ACTC_rt_bonus_under6family, ACTC_ChildNum, CTC_is_refundable, CTC_include17, CTC_c, age_head, age_spouse, MARS, nu18, ptax_was, c03260, e09800, c59660, e11200, c11070)
 ```
 
-[source](https://github.com/PSLmodels/Tax-Calculator/blob/master/taxcalc/calcfunctions.py#L4287)
+[source](https://github.com/PSLmodels/Tax-Calculator/blob/master/taxcalc/calcfunctions.py#L4346)
 
 ```text
 Calculates refundable Additional Child Tax Credit (ACTC), c11070,
@@ -2939,7 +2992,7 @@ c11070: float
 def C1040(c05800, c07180, c07200, c07220, c07230, c07240, c07260, c07300, c07400, c07600, c08000, e09700, e09800, e09900, niit, setax, ptax_amc, othertaxes, c07100, c09200, odc, charity_credit, personal_nonrefundable_credit, CTC_is_refundable, ODC_is_refundable)
 ```
 
-[source](https://github.com/PSLmodels/Tax-Calculator/blob/master/taxcalc/calcfunctions.py#L4413)
+[source](https://github.com/PSLmodels/Tax-Calculator/blob/master/taxcalc/calcfunctions.py#L4472)
 
 ```text
 Assembles Form 1040 (2025) lines 22-24 + Schedule 2 (2025) Part II
@@ -3085,7 +3138,7 @@ c09200: float
 def CTC_new(CTC_new_c, CTC_new_rt, CTC_new_c_under6_bonus, CTC_new_ps, CTC_new_prt, CTC_new_for_all, CTC_include17, CTC_new_refund_limited, CTC_new_refund_limit_payroll_rt, CTC_new_refund_limited_all_payroll, payrolltax, exact, CTC_c, CTC_c_under6_bonus, CTC_ps, CTC_prt, ODC_c, n24, nu06, age_head, age_spouse, nu18, XTOT, num, c00100, MARS, ptax_oasdi, c09200, ctc_new)
 ```
 
-[source](https://github.com/PSLmodels/Tax-Calculator/blob/master/taxcalc/calcfunctions.py#L4591)
+[source](https://github.com/PSLmodels/Tax-Calculator/blob/master/taxcalc/calcfunctions.py#L4650)
 
 ```text
 Computes a reform-construct refundable Child Tax Credit (`ctc_new`)
@@ -3219,7 +3272,7 @@ ctc_new: float
 def IITAX(c59660, c11070, c10960, personal_refundable_credit, ctc_new, c09200, CDCC_refund, recovery_rebate_credit, eitc, c07220, odc, CTC_is_refundable, ODC_is_refundable, soi_iitax, setax, e09800, ptax_amc, refund, ctc_total, ctc_refundable, ctc_nonrefundable, iitax, payrolltax, combined)
 ```
 
-[source](https://github.com/PSLmodels/Tax-Calculator/blob/master/taxcalc/calcfunctions.py#L4779)
+[source](https://github.com/PSLmodels/Tax-Calculator/blob/master/taxcalc/calcfunctions.py#L4838)
 
 ```text
 Final assembly: sums refundable credits and computes total income-tax
@@ -3379,7 +3432,7 @@ combined: float
 def LumpSumTax(DSI, num, XTOT, LST, lumpsum_tax, combined)
 ```
 
-[source](https://github.com/PSLmodels/Tax-Calculator/blob/master/taxcalc/calcfunctions.py#L4979)
+[source](https://github.com/PSLmodels/Tax-Calculator/blob/master/taxcalc/calcfunctions.py#L5038)
 
 ```text
 Computes a per-capita lump-sum ("head") tax and adds it to combined taxes.
@@ -3424,7 +3477,7 @@ combined: float
 def ExpandIncome(e00200, pencon_p, pencon_s, e00300, e00400, e00600, e00700, e00800, e00900, e01100, e01200, e01400, e01500, e02000, e02100, p22250, p23250, cmbtp, ptax_er_p, ptax_er_s, benefit_value_total, expanded_income)
 ```
 
-[source](https://github.com/PSLmodels/Tax-Calculator/blob/master/taxcalc/calcfunctions.py#L5027)
+[source](https://github.com/PSLmodels/Tax-Calculator/blob/master/taxcalc/calcfunctions.py#L5086)
 
 ```text
 Computes the records-bound `expanded_income` aggregate — a broad
@@ -3528,7 +3581,7 @@ expanded_income: float
 def AfterTaxIncome(combined, expanded_income, aftertax_income)
 ```
 
-[source](https://github.com/PSLmodels/Tax-Calculator/blob/master/taxcalc/calcfunctions.py#L5162)
+[source](https://github.com/PSLmodels/Tax-Calculator/blob/master/taxcalc/calcfunctions.py#L5221)
 
 ```text
 Computes the records-bound `aftertax_income` = `expanded_income`

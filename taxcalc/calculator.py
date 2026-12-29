@@ -11,7 +11,8 @@ import copy
 import numpy as np
 import pandas as pd
 import paramtools
-from taxcalc.calcfunctions import (TaxInc, SchXYZTax, GainsTax,
+from taxcalc.calcfunctions import (TaxInc, ItemDedLimit,
+                                   SchXYZTax, GainsTax,
                                    NetInvIncTax, AMT, EI_PayrollTax, Adj,
                                    CapGainsLoss, AGIIncome,
                                    SSBenefits, UBI, AGI, MiscDed,
@@ -1407,6 +1408,7 @@ class Calculator():
         Call TaxInc through AMT functions.
         """
         TaxInc(self.__policy, self.__records)
+        ItemDedLimit(self.__policy, self.__records)
         SchXYZTax(self.__policy, self.__records)
         GainsTax(self.__policy, self.__records)
         NetInvIncTax(self.__policy, self.__records)
@@ -1459,11 +1461,14 @@ class Calculator():
         self.zeroarray('standard')
         self.array('c21060', item_no_limit)
         self.array('c21040', item_phaseout)
-        self.array('c04470', item)
+        # copy because ItemDedLimit changes the c04470 array in place
+        self.array('c04470', item.copy())
         for cvname in item_component_variable_names:
             self.array(cvname, item_cvar[cvname])
         self._taxinc_to_amt()
         item_taxes = self.array('c05800').copy()
+        # itemized deductions after the ItemDedLimit reduction
+        item_limited = self.array('c04470').copy()
         # Replace standard deduction with zero so the filing unit
         # would always be better off itemizing
         # Note: the two tax amounts are equal for a filing unit on the
@@ -1486,7 +1491,7 @@ class Calculator():
             np.absolute(item_taxes - std_taxes) < tie_tol,
             std_taxes > 0.
         )
-        itemizing = np.where(tied, item > std, item_taxes < std_taxes)
+        itemizing = np.where(tied, item_limited > std, item_taxes < std_taxes)
         self.array('standard', np.where(itemizing, 0., std))
         self.array('c04470', np.where(itemizing, item, 0.))
         self.array('c21060', np.where(itemizing, item_no_limit, 0.))
@@ -1495,6 +1500,7 @@ class Calculator():
             self.array(cvname, np.where(itemizing, item_cvar[cvname], 0.))
         del std
         del item
+        del item_limited
         del item_no_limit
         del item_phaseout
         del item_cvar

@@ -1070,8 +1070,8 @@ def MiscDed(age_head, age_spouse, MARS, c00100, exact,
 @iterate_jit(nopython=True)
 def ItemDed(e17500, e18400, e18500, e19200,
             e19800, e20100, e20400, g20500,
-            MARS, age_head, age_spouse, c00100, c04600, c04470, c21040, c21060,
-            c17000, c18300, c19200, c19700, c20500, c20800, II_brk6,
+            MARS, age_head, age_spouse, c00100, c04470, c21040, c21060,
+            c17000, c18300, c19200, c19700, c20500, c20800,
             ID_ps, ID_Medical_frt, ID_Medical_frt_add4aged, ID_Medical_hc,
             ID_Casualty_frt, ID_Casualty_hc, ID_Miscellaneous_frt,
             ID_Miscellaneous_hc, ID_Charity_crt_all, ID_Charity_crt_noncash,
@@ -1081,8 +1081,7 @@ def ItemDed(e17500, e18400, e18500, e19200,
             ID_InterestPaid_c, ID_Charity_c, ID_Casualty_c,
             ID_Miscellaneous_c, ID_AllTaxes_c, ID_AllTaxes_hc,
             ID_AllTaxes_c_ps, ID_AllTaxes_c_po_rate, ID_AllTaxes_c_po_floor,
-            ID_StateLocalTax_crt, ID_RealEstate_crt, ID_Charity_f,
-            ID_reduction_rate):
+            ID_StateLocalTax_crt, ID_RealEstate_crt, ID_Charity_f):
     """
     Calculates itemized deductions, Schedule A (Form 1040).
 
@@ -1095,14 +1094,15 @@ def ItemDed(e17500, e18400, e18500, e19200,
     per-section MARS-indexed dollar caps ``_c``, and AGI-fraction
     caps/floors absent from the form) is interleaved.
 
-    Three post-Sch-A reform/legacy operations apply to the line-17
+    Two post-Sch-A reform/legacy operations apply to the line-17
     total ``c21060``: (1) the §68 Pease limitation (repealed by TCJA
-    for 2018-2025; parameters retained for reform use); (2) the OBBBA
-    top-bracket reduction (``ID_reduction_rate``, mutually exclusive
-    with Pease via assert); (3) a reform hard cap ``ID_c`` on total
-    itemized deductions. No attempt is made to adjust the per-section
-    components for these post-total limitations; only ``c04470``
-    reflects them.
+    for 2018-2025; parameters retained for reform use); (2) a reform
+    hard cap ``ID_c`` on total itemized deductions. No attempt is made
+    to adjust the per-section components for these post-total
+    limitations; only ``c04470`` reflects them.  The OBBBA §68
+    top-bracket reduction (``ID_reduction_rate``) is applied to
+    ``c04470`` later, by ``ItemDedLimit``, because it depends on the
+    QBI deduction.
 
     Unmodeled Schedule A items: line 5c (state and local personal
     property taxes), line 6 (other taxes), line 13 (charity carryover
@@ -1125,11 +1125,6 @@ def ItemDed(e17500, e18400, e18500, e19200,
         Age in years of spouse
     c00100: float
         Adjusted gross income (Form 1040 line 11)
-    c04600: float
-        Personal exemptions after phase out (used by OBBBA reduction
-        block to derive a taxable-income proxy)
-    II_brk6: list
-        Bottom of top income tax rate bracket (used by OBBBA reduction)
     -- Sch A Medical and Dental Expenses (lines 1-4) --
     e17500: float
         Medical and dental expenses paid (Sch A line 1)
@@ -1225,8 +1220,6 @@ def ItemDed(e17500, e18400, e18500, e19200,
         Pease phaseout rate
     ID_crt: float
         Pease maximum-phaseout fraction of total itemizable amount
-    ID_reduction_rate: float
-        OBBBA top-bracket reduction rate on itemized deductions
     ID_c: list
         Reform hard cap on total itemized deductions (per MARS)
     -- iterate_jit Records-bound outputs (also appear as inputs) --
@@ -1247,8 +1240,8 @@ def ItemDed(e17500, e18400, e18500, e19200,
     c21060: float
         Sch A line 17 (gross total before Pease / OBBBA / reform cap)
     c04470: float
-        Final itemized deductions after Pease / OBBBA / reform cap
-        (zero for non-itemizers)
+        Itemized deductions after Pease / reform cap, but before the
+        OBBBA reduction applied by ItemDedLimit
 
     Returns
     -------
@@ -1359,9 +1352,7 @@ def ItemDed(e17500, e18400, e18500, e19200,
     # (1) §68 Pease overall-limitation — repealed by TCJA for 2018-2025;
     #     parameters retained for reform use. Excludes medical (c17000)
     #     and casualty (c20500) per §68(c).
-    # (2) OBBBA top-bracket reduction (ID_reduction_rate). Mutually
-    #     exclusive with Pease via the assert.
-    # (3) Reform hard cap ID_c on total itemized deductions.
+    # (2) Reform hard cap ID_c on total itemized deductions.
     # No attempt is made to adjust c04470's components for any of these
     # post-total limitations.
     # ----------------------------------------------------------------
@@ -1375,13 +1366,6 @@ def ItemDed(e17500, e18400, e18500, e19200,
     else:
         c21040 = 0.
         c04470 = c21060
-    reduction = 0.
-    if ID_reduction_rate > 0.:
-        assert c21040 <= 0.0, 'Pease and OBBBA cannot both be in effect'
-        tincome = max(0., c00100 - c04600)
-        texcess = max(0., tincome - II_brk6[MARS - 1])
-        reduction = ID_reduction_rate * min(c04470, texcess)
-    c04470 = max(0., c04470 - reduction)
     c04470 = min(c04470, ID_c[MARS - 1])
     return (c17000, c18300, c19200, c19700, c20500, c20800,
             c21040, c21060, c04470)
@@ -1925,6 +1909,81 @@ def TaxInc(c00100, standard, c04470, c04600, MARS,
     # ----------------------------------------------------------------
     c04800 = max(0., pre_qbid_taxinc - qbided)
     return (c04800, qbided)
+
+
+@iterate_jit(nopython=True)
+def ItemDedLimit(c00100, c04600, qbided, MARS, c21040,
+                 senior_deduction, overtime_income_deduction,
+                 tip_income_deduction, auto_loan_interest_deduction,
+                 II_brk6, ID_reduction_rate, c04470, c04800):
+    """
+    Applies the OBBBA (2026+) §68 overall limitation on itemized
+    deductions, following the Itemized Deduction Worksheet for line 18
+    in the (draft) 2026 Schedule A instructions.
+
+    Itemized deductions are reduced by ID_reduction_rate times the lesser
+    of (1) the itemized deductions or (2) the excess over the start of the
+    top income tax bracket of taxable income computed before subtracting
+    itemized deductions.  Taxable income is net of the QBI deduction, so
+    this function is called after TaxInc, which computes the QBI deduction
+    using unlimited itemized deductions because IRC 199A(e)(1) says that
+    §68 is ignored when determining the QBI deduction.
+
+    Parameters
+    ----------
+    c00100: float
+        Adjusted gross income (Form 1040 line 11)
+    c04600: float
+        Personal exemptions after phase out (reform-only in 2026+)
+    qbided: float
+        Qualified Business Income (QBI) deduction
+    MARS: int
+        Filing marital status (1=single, 2=joint, 3=separate,
+                               4=household-head, 5=widow(er))
+    c21040: float
+        Itemized deductions that are phased out by Pease
+    senior_deduction: float
+        Enhanced deduction for seniors (Sch 1-A Part V)
+    overtime_income_deduction: float
+        Overtime-compensation deduction (Sch 1-A Part III)
+    tip_income_deduction: float
+        Tip-income deduction (Sch 1-A Part II)
+    auto_loan_interest_deduction: float
+        Passenger-vehicle loan interest deduction (Sch 1-A Part IV)
+    II_brk6: list
+        Bottom of top income tax rate bracket
+    ID_reduction_rate: float
+        OBBBA top-bracket reduction rate on itemized deductions
+    c04470: float
+        Itemized deductions (zero for non-itemizers)
+    c04800: float
+        Regular taxable income
+
+    Returns
+    -------
+    c04470: float
+        Itemized deductions after the §68 limitation
+    c04800: float
+        Regular taxable income after the §68 limitation
+    """
+    if ID_reduction_rate > 0. and c04470 > 0.:
+        assert c21040 <= 0.0, 'Pease and OBBBA cannot both be in effect'
+        # worksheet line 3 (plus reform-only personal exemptions)
+        other_deductions = (
+            c04600
+            + senior_deduction
+            + overtime_income_deduction
+            + tip_income_deduction
+            + auto_loan_interest_deduction
+            + qbided
+        )
+        line4 = c00100 - other_deductions
+        line6 = max(0., line4 - II_brk6[MARS - 1])
+        line7 = min(c04470, line6)
+        if line7 > 0.:
+            c04470 = c04470 - ID_reduction_rate * line7  # line 9
+            c04800 = max(0., line4 - c04470)
+    return (c04470, c04800)
 
 
 @JIT(nopython=True)

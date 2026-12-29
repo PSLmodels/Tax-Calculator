@@ -882,9 +882,9 @@ def test_MiscDed(call_calcfunc, rvars, expected):
 #   line 15 casualty losses and line 16 other deductions are zero under
 #     Tax-Calculator current law (ID_Casualty_hc and ID_Miscellaneous_hc
 #     are both one).
-# The Pease limitation (ID_ps, ID_prt, ID_crt), the top-bracket reduction
-# (ID_reduction_rate), and the total cap (ID_c) have no 2025 Schedule A
-# counterpart and are inert under 2025 current law.  The returned tuple
+# The Pease limitation (ID_ps, ID_prt, ID_crt) and the total cap (ID_c)
+# have no 2025 Schedule A counterpart and are inert under 2025 current
+# law.  The returned tuple
 # is (c17000, c18300, c19200, c19700, c20500, c20800, c21040, c21060,
 # c04470), which are Schedule A lines 4, 7, 10, 14, 15, and 16, the
 # Pease reduction, line 17, and the itemized deduction.
@@ -893,7 +893,6 @@ ID_PEASE_REFORM = {
     'ID_prt': {2025: 0.03},
     'ID_crt': {2025: 0.8},
 }
-ID_REDUCTION_REFORM = {'ID_reduction_rate': {2025: 0.05}}
 ID_CAP_REFORM = {'ID_c': {2025: [25000., 25000., 25000., 25000., 25000.]}}
 ID_MEDICAL_AGED_REFORM = {
     'ID_Medical_frt': {2025: 0.10},
@@ -1015,17 +1014,6 @@ ID_ALL_ITEMS = {
                  (10000., 20000., 10000., 0., 0., 0., 3000., 40000.,
                   37000.),
                  id='Pease reform'),
-    # reduction reform: taxable income 700000 exceeds the 626350 top
-    # bracket threshold by 73650; 20000 - 0.05 * min(20000, 73650)
-    pytest.param(ID_REDUCTION_REFORM, {'MARS': 1, 'c00100': 700000.,
-                                       'e19200': 20000.},
-                 (0., 0., 20000., 0., 0., 0., 0., 20000., 19000.),
-                 id='reduction reform'),
-    # reduction reform: taxable income below the top bracket threshold
-    pytest.param(ID_REDUCTION_REFORM, {'MARS': 1, 'c00100': 600000.,
-                                       'e19200': 20000.},
-                 (0., 0., 20000., 0., 0., 0., 0., 20000., 20000.),
-                 id='reduction reform below threshold'),
     # cap reform: min(44500, 25000)
     pytest.param(ID_CAP_REFORM, ID_ALL_ITEMS,
                  (2500., 15000., 12000., 15000., 0., 0., 0., 44500.,
@@ -1342,6 +1330,104 @@ def test_TaxInc(call_calcfunc, reform, rvars, expected):
     """
     actual = call_calcfunc('TaxInc', reform=reform, **rvars)
     assert np.allclose(actual, expected), f'{actual} != {expected}'
+
+
+# ----------------------------------------------------------------------
+# ItemDedLimit
+# ----------------------------------------------------------------------
+
+
+# ItemDedLimit test cases follow the Itemized Deduction Worksheet for
+# line 18 in the draft 2026 Schedule A instructions.  The 2026 thresholds
+# (worksheet line 5) are 768700 for married filing jointly and 640600 for
+# single, and the 2026 ID_reduction_rate value is 2/37 = 0.05405405.
+# The returned tuple is (c04470, c04800).
+ID_REDUCTION_REFORM = {'ID_reduction_rate': {2025: 0.05}}
+
+
+@pytest.mark.parametrize('reform, year, rvars, expected', [
+    # no limitation in 2025: arguments are returned unchanged
+    pytest.param(None, 2025,
+                 {'MARS': 1, 'c00100': 900000., 'c04470': 20000.,
+                  'c04800': 880000.},
+                 (20000., 880000.), id='2025 law'),
+    # reduction reform: taxable income 700000 exceeds the 626350 top
+    # bracket threshold by 73650; 20000 - 0.05 * min(20000, 73650)
+    pytest.param(ID_REDUCTION_REFORM, 2025,
+                 {'MARS': 1, 'c00100': 700000., 'c04470': 20000.,
+                  'c04800': 680000.},
+                 (19000., 681000.), id='reduction reform'),
+    # reduction reform: taxable income below the top bracket threshold
+    pytest.param(ID_REDUCTION_REFORM, 2025,
+                 {'MARS': 1, 'c00100': 600000., 'c04470': 20000.,
+                  'c04800': 580000.},
+                 (20000., 580000.), id='reduction reform below threshold'),
+    # line 6 = 1000000 - 140000 - 768700 = 91300 is less than line 1;
+    # line 8 = 0.05405405 * 91300 = 4935.13
+    pytest.param(None, 2026,
+                 {'MARS': 2, 'c00100': 1000000., 'qbided': 140000.,
+                  'c04470': 105000., 'c04800': 755000.},
+                 (100064.87, 759935.13), id='QBID reduces line 6'),
+    # line 4 = 860000 - 156860 = 703140 is below 768700 even though AGI
+    # is above it, so deductions are not limited
+    pytest.param(None, 2026,
+                 {'MARS': 2, 'c00100': 860000., 'qbided': 156860.,
+                  'c04470': 75700., 'c04800': 627440.},
+                 (75700., 627440.), id='QBID puts line 4 below threshold'),
+    # line 6 = 660000 - 10000 - 640600 = 9400;
+    # line 8 = 0.05405405 * 9400 = 508.11
+    pytest.param(None, 2026,
+                 {'MARS': 1, 'c00100': 660000., 'c04470': 50000.,
+                  'auto_loan_interest_deduction': 10000.,
+                  'c04800': 600000.},
+                 (49491.89, 600508.11), id='Sch 1-A deduction'),
+    # nonitemizer
+    pytest.param(None, 2026,
+                 {'MARS': 2, 'c00100': 1000000., 'c04800': 967800.},
+                 (0., 967800.), id='nonitemizer'),
+])
+def test_ItemDedLimit(call_calcfunc, reform, year, rvars, expected):
+    """
+    Tests the ItemDedLimit function against draft 2026 Schedule A logic
+    """
+    actual = call_calcfunc('ItemDedLimit', reform=reform, year=year, **rvars)
+    assert np.allclose(actual, expected), f'{actual} != {expected}'
+
+
+def test_ItemDedLimit_and_QBID():
+    """
+    Tests that Calculator applies the section 68 limitation after
+    determining a QBI deduction that ignores the limitation (IRC section
+    199A(e)(1)), and applies the limitation only once.
+
+    A joint couple in 2026 has 100000 of wages, 900000 of S corporation
+    income (with W-2 wages of 900000), 40000 of mortgage interest, and
+    65000 of cash gifts, of which 0.005 * 1000000 is not deductible.
+    Form 8995-A: line 33 = 1000000 - 100000 = 900000; line 36 = 0.2 *
+    900000 = 180000, which equals line 32.  Schedule A worksheet: line 6 =
+    1000000 - 180000 - 768700 = 51300; line 8 = 0.05405405 * 51300 =
+    2772.97.  A second couple is the same except all income is from the S
+    corporation: line 36 = 180000 is less than line 32 = 200000.
+    """
+    data = pd.DataFrame({
+        'RECID': [1, 2],
+        'MARS': [2, 2],
+        'XTOT': [2, 2],
+        'e00200': [100000., 0.],
+        'e00200p': [100000., 0.],
+        'e02000': [900000., 1000000.],
+        'e26270': [900000., 1000000.],
+        'PT_binc_w2_wages': [900000., 900000.],
+        'e19200': [40000., 40000.],
+        'e19800': [65000., 65000.],
+    })
+    recs = Records(data=data, start_year=2026, gfactors=None, weights=None,
+                   adjust_ratios=None)
+    calc = Calculator(policy=Policy(), records=recs)
+    calc.calc_all()
+    assert np.allclose(calc.array('qbided'), 180000.)
+    assert np.allclose(calc.array('c04470'), 97227.03)
+    assert np.allclose(calc.array('c04800'), 722772.97)
 
 
 # ----------------------------------------------------------------------
