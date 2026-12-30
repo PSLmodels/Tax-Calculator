@@ -114,7 +114,7 @@ def test_calc_and_used_vars(tests_path):
             msg1 += f'VAR NOT CALCULATED: {var}\n'
     # Test (2):
     faux_functions = ['EITCamount', 'SchXYZ', 'TopBracketBelow25',
-                      'BenefitPrograms']
+                      'CTCNewAmount', 'BenefitPrograms']
     found_error2 = False
     msg2 = 'calculated & returned variables are not function arguments\n'
     for fname in fnames:
@@ -2380,6 +2380,17 @@ def test_EITC(call_calcfunc, rvars, expected):
     assert np.allclose(actual, expected), f'{actual} != {expected}'
 
 
+def test_EITC_2021_joint_no_children(call_calcfunc):
+    """
+    Tests that the 2021 phase-out for a childless joint filer starts at
+    17560 (Rev. Proc. 2021-23): 1502 - 0.153 * (20000 - 17560)
+    """
+    actual = call_calcfunc('EITC', year=2021, MARS=2, EIC=0,
+                           age_head=40, age_spouse=40, earned=20000.,
+                           earned_p=20000., c00100=20000.)
+    assert np.allclose(actual, 1128.68), f'{actual} != 1128.68'
+
+
 EITC_INDIV_REFORM = {'EITC_indiv': {2025: True}}
 
 
@@ -2406,6 +2417,133 @@ def test_EITC_reform(call_calcfunc, reform, rvars, expected):
     Tests the EITC function under the reform-only EITC_indiv switch
     """
     actual = call_calcfunc('EITC', reform=reform, **rvars)
+    assert np.allclose(actual, expected), f'{actual} != {expected}'
+
+
+# ----------------------------------------------------------------------
+# CTCNewAmount
+# ----------------------------------------------------------------------
+
+
+# CTCNewAmount returns the new refundable child credit before any refund
+# limit (new_credit) and the part of it claimed by the ODC (odc_claim).
+#
+# The 2021 cases use 2021 current-law (ARPA) parameters for a head of
+# household with three children under 6: the ARPA increase is
+# 3 * (1000 + 600) = 4800, the tentative CTC (line5) is 3 * 2000 = 6000,
+# and the tentative ODC (line7) is 500 per other dependent.  The increase
+# phases out at a 0.05 rate above 112500 (CTC_new_ps), with the reduction
+# capped at 0.05 * (200000 - 112500) = 4375, which leaves 425.  Above
+# 200000 (CTC_ps), a second 0.05 reduction applies first to line5 + line7
+# and then to the increase, and the ODC has first claim on what remains.
+CTCNA_HOH3 = {'MARS': 4, 'childnum': 3, 'nu06': 3, 'line5': 6000.}
+CTCNA_NOT_REFUNDABLE_REFORM = {'CTC_is_refundable': {2021: False}}
+
+
+@pytest.mark.parametrize('reform, rvars, expected', [
+    pytest.param(None, {'MARS': 4, 'line7': 500., 'c00100': 325000.},
+                 (0., 0.), id='no children'),
+    pytest.param(None, {**CTCNA_HOH3, 'c00100': 100000.},
+                 (4800., 0.), id='below CTC_new_ps'),
+    # negative AGI does not reduce the credit when there is no phase-in
+    pytest.param(None, {**CTCNA_HOH3, 'c00100': -5000.},
+                 (4800., 0.), id='negative AGI'),
+    # 4800 - 0.05 * (150100 - 112500)
+    pytest.param(None, {**CTCNA_HOH3, 'c00100': 150100.},
+                 (2920., 0.), id='above CTC_new_ps smoothed'),
+    # excess 37600 rounded up to 38000: 4800 - 0.05 * 38000
+    pytest.param(None, {**CTCNA_HOH3, 'c00100': 150100., 'exact': 1},
+                 (2900., 0.), id='above CTC_new_ps exact'),
+    # 4800 - 4375, with AGI equal to CTC_ps
+    pytest.param(None, {**CTCNA_HOH3, 'line7': 500., 'c00100': 200000.},
+                 (425., 0.), id='reduction at cap'),
+    # one child age 6+: 1000 - 4375 < 0, so there is no credit for the
+    # ODC to claim
+    pytest.param(None,
+                 {'MARS': 4, 'childnum': 1, 'line5': 2000., 'line7': 500.,
+                  'c00100': 325000.},
+                 (0., 0.), id='zero below CTC_ps'),
+    # 6500 - 0.05 * 100000 = 1500 remains, which covers the 500 ODC
+    pytest.param(None, {**CTCNA_HOH3, 'line7': 500., 'c00100': 300000.},
+                 (425., 0.), id='ODC covered'),
+    # 6500 - 0.05 * 125500 = 225 remains: ODC claims 500 - 225
+    pytest.param(None, {**CTCNA_HOH3, 'line7': 500., 'c00100': 325500.},
+                 (425., 275.), id='ODC partly covered smoothed'),
+    # excess 125500 rounded up to 126000: 6500 - 0.05 * 126000 = 200
+    # remains: ODC claims 500 - 200
+    pytest.param(None,
+                 {**CTCNA_HOH3, 'line7': 500., 'c00100': 325500.,
+                  'exact': 1},
+                 (425., 300.), id='ODC partly covered exact'),
+    # 6500 - 0.05 * 130000 = 0 remains: ODC claims min(425, 500)
+    pytest.param(None, {**CTCNA_HOH3, 'line7': 500., 'c00100': 330000.},
+                 (425., 425.), id='ODC claims all'),
+    # 7000 - 0.05 * 145000 = -250, so the credit is 425 - 250, all of
+    # which is claimed by the 1000 ODC
+    pytest.param(None, {**CTCNA_HOH3, 'line7': 1000., 'c00100': 345000.},
+                 (175., 175.), id='ODC claims all of reduced credit'),
+    # 6500 - 0.05 * 140000 = -500, which exceeds the 425 credit
+    pytest.param(None, {**CTCNA_HOH3, 'line7': 500., 'c00100': 340000.},
+                 (0., 0.), id='fully phased out'),
+    # same as the ODC partly covered smoothed case above, except that
+    # the ODC has no claim when the CTC is not refundable
+    pytest.param(CTCNA_NOT_REFUNDABLE_REFORM,
+                 {**CTCNA_HOH3, 'line7': 500., 'c00100': 325500.},
+                 (425., 0.), id='reform CTC not refundable'),
+])
+def test_CTCNewAmount_2021(call_calcfunc, reform, rvars, expected):
+    """
+    Tests the CTCNewAmount function using 2021 policy parameters
+    """
+    actual = call_calcfunc('CTCNewAmount', reform=reform, year=2021, **rvars)
+    assert np.allclose(actual, expected), f'{actual} != {expected}'
+
+
+# The 2025 cases are for a single filer with one child age 6+ under
+# reforms that do not have the ARPA-style structure (that is, CTC_new_prt
+# is zero or CTC_new_ps is not below the 200000 CTC_ps), so there is
+# neither a cap on the CTC_new_ps phase-out nor a CTC_ps phase-out.
+CTCNA_PHASEIN_REFORM = {
+    'CTC_new_c': {2025: 1000},
+    'CTC_new_rt': {2025: 0.15},
+}
+CTCNA_HIGH_PS_REFORM = {
+    'CTC_new_c': {2025: 1000},
+    'CTC_new_for_all': {2025: True},
+    'CTC_new_ps': {2025: [250000, 250000, 250000, 250000, 250000]},
+    'CTC_new_prt': {2025: 0.05},
+    'CTC_is_refundable': {2025: True},
+}
+
+
+@pytest.mark.parametrize('reform, agi, expected', [
+    # 2025 current law: no new credit
+    pytest.param(None, 50000., (0., 0.), id='current law'),
+    # min(0.15 * 5000, 1000)
+    pytest.param(CTCNA_PHASEIN_REFORM, 5000., (750., 0.), id='phase-in'),
+    # min(0.15 * 50000, 1000)
+    pytest.param(CTCNA_PHASEIN_REFORM, 50000., (1000., 0.),
+                 id='phased in'),
+    # AGI is floored at zero in the phase-in
+    pytest.param(CTCNA_PHASEIN_REFORM, -5000., (0., 0.),
+                 id='phase-in negative AGI'),
+    # zero CTC_new_prt: no reduction at any AGI
+    pytest.param(CTCNA_PHASEIN_REFORM, 500000., (1000., 0.),
+                 id='no phase-out'),
+    # 1000 - 0.05 * (260000 - 250000), and the ODC has no claim even
+    # though 0.05 * (260000 - 200000) = 3000 exceeds line5 + line7
+    pytest.param(CTCNA_HIGH_PS_REFORM, 260000., (500., 0.),
+                 id='high CTC_new_ps'),
+    # 1000 - 0.05 * (300000 - 250000) < 0
+    pytest.param(CTCNA_HIGH_PS_REFORM, 300000., (0., 0.),
+                 id='high CTC_new_ps phased out'),
+])
+def test_CTCNewAmount_2025(call_calcfunc, reform, agi, expected):
+    """
+    Tests the CTCNewAmount function using 2025 policy parameters
+    """
+    actual = call_calcfunc('CTCNewAmount', reform=reform, MARS=1,
+                           childnum=1, line5=2200., line7=500., c00100=agi)
     assert np.allclose(actual, expected), f'{actual} != {expected}'
 
 
@@ -3320,8 +3458,10 @@ HOH3 = {'MARS': 4, 'n24': 3, 'nu18': 3, 'nu06': 3, 'age_head': 40,
     # 0.05 * 140000 = 7000 exceeds 6000 + 425
     pytest.param({**HOH3, 'c00100': 340000.}, 0., id='fully phased out'),
     # one other dependent adds 500 ODC to line 8, so the 6250
-    # reduction is fully absorbed by the 6500 tentative CTC and ODC
-    pytest.param({**HOH3, 'XTOT': 5, 'c00100': 325000.}, 425.,
+    # reduction leaves 250 of the 6500 tentative CTC and ODC; the ODC has
+    # first claim on the credit, so its other 250 comes out of ctc_new:
+    # 425 - 250
+    pytest.param({**HOH3, 'XTOT': 5, 'c00100': 325000.}, 175.,
                  id='above CTC_ps with ODC'),
     # joint: 8 * 1600 = 12800 increase capped at 0.05 * 250000 = 12500
     pytest.param({'MARS': 2, 'n24': 8, 'nu18': 8, 'nu06': 8,
@@ -3334,6 +3474,36 @@ def test_CTC_new_2021(call_calcfunc, rvars, expected):
     Tests the CTC_new function under 2021 current law
     """
     actual = call_calcfunc('CTC_new', year=2021, **rvars)
+    assert np.allclose(actual, expected), f'{actual} != {expected}'
+
+
+# The 2021 Schedule 8812 gives the ODC first claim on the whole line 12
+# credit, including the ARPA increase: line 14a = min(line 7, line 12) and
+# line 14b = line 12 - line 14a.  Each case is a head of household with
+# three children under 6, so line 5 = 6000 + 425 above CTC_ps, and with
+# other dependents.  Expected values are lines 14a and 14b.
+@pytest.mark.parametrize('others, agi, line14a, line14b', [
+    # line 12 = 6425 + 500 - 0.05 * 100000 = 1925
+    pytest.param(1, 300000., 500., 1425., id='ODC in pre-ARPA credit'),
+    # line 12 = 6925 - 0.05 * 125000 = 675
+    pytest.param(1, 325000., 500., 175., id='ODC partly in ARPA increase'),
+    # line 12 = 6925 - 0.05 * 130000 = 425, which is less than line 7
+    pytest.param(1, 330000., 425., 0., id='ODC takes all'),
+    # line 12 = 7425 - 0.05 * 145000 = 175
+    pytest.param(2, 345000., 175., 0., id='pre-ARPA credit gone'),
+    # line 12 = 6925 - 0.05 * 140000 < 0
+    pytest.param(1, 340000., 0., 0., id='fully phased out'),
+])
+def test_CTC_ODC_split_2021(call_calcfunc, others, agi, line14a, line14b):
+    """
+    Tests the ODC and refundable CTC split under 2021 current law
+    """
+    rvars = {**HOH3, 'XTOT': 4 + others, 'c00100': agi}
+    c07220, odc, codtc_limited = call_calcfunc(
+        'ChildDepTaxCredit', year=2021, c05800=70000., **rvars)
+    ctc_new = call_calcfunc('CTC_new', year=2021, **rvars)
+    actual = (odc, c07220 + ctc_new, codtc_limited)
+    expected = (line14a, line14b, 0.)
     assert np.allclose(actual, expected), f'{actual} != {expected}'
 
 

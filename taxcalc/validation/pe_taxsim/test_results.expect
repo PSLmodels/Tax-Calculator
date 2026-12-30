@@ -11,11 +11,7 @@ uv_version: 0.12.23
 pinned_on: 2026-12-29
 pe_cli_options: --scorp-treatment active
 ===== a21 =====
-a21: 61 differences (|tc - pe| > 1) in 3 variables
-variable  compared  count  max_abs  mean_abs
-  fiitax     10000     28     1.53      1.53
-    actc     10000      5   225.00    135.00
-     v25     10000     28     1.53      1.53
+a21: 0 differences (|tc - pe| > 1) in 0 variables
 ===== a22 =====
 a22: 0 differences (|tc - pe| > 1) in 0 variables
 ===== a23 =====
@@ -27,9 +23,7 @@ a25: 0 differences (|tc - pe| > 1) in 0 variables
 ===== a26 =====
 a26: 0 differences (|tc - pe| > 1) in 0 variables
 ===== b21 =====
-b21: 8 differences (|tc - pe| > 1) in 1 variables
-variable  compared  count  max_abs  mean_abs
-    actc     10000      8    500.0    240.62
+b21: 0 differences (|tc - pe| > 1) in 0 variables
 ===== b22 =====
 b22: 0 differences (|tc - pe| > 1) in 0 variables
 ===== b23 =====
@@ -41,9 +35,7 @@ b25: 0 differences (|tc - pe| > 1) in 0 variables
 ===== b26 =====
 b26: 0 differences (|tc - pe| > 1) in 0 variables
 ===== c21 =====
-c21: 6 differences (|tc - pe| > 1) in 1 variables
-variable  compared  count  max_abs  mean_abs
-    actc     10000      6    500.0    395.83
+c21: 0 differences (|tc - pe| > 1) in 0 variables
 ===== c22 =====
 c22: 0 differences (|tc - pe| > 1) in 0 variables
 ===== c23 =====
